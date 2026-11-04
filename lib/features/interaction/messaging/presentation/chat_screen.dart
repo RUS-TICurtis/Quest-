@@ -2,15 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:v_chat_bubbles/v_chat_bubbles.dart';
+import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
+import 'package:quest/features/interaction/messaging/data/models/message_grouping.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/bubbles/bubble_types.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/telegram_wallpaper.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/voice_note_bubble.dart';
 import 'package:quest/features/interaction/messaging/presentation/whatsapp_text_field.dart';
 import 'package:quest/features/interaction/messaging/presentation/app_emoji_picker.dart';
 
-class CustomPayload extends VCustomBubbleData {
+class CustomPayload extends CustomBubbleData {
   final dynamic payload;
   const CustomPayload(this.payload);
 
@@ -66,9 +68,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     HapticFeedback.lightImpact();
 
-    VReplyData? replyData;
+    ReplyData? replyData;
     if (_replyingMessage != null) {
-      replyData = VReplyData(
+      replyData = ReplyData(
         originalMessageId: _replyingMessage!.id,
         senderId: _replyingMessage!.isMe
             ? 'me'
@@ -241,6 +243,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Poll creation coming soon!')),
     );
+  }
+
+  void _onBubbleTap(ChatMessage msg) {
+    if (_isSelectionMode) {
+      setState(() {
+        if (_selectedMessageIds.contains(msg.id)) {
+          _selectedMessageIds.remove(msg.id);
+          if (_selectedMessageIds.isEmpty) _isSelectionMode = false;
+        } else {
+          _selectedMessageIds.add(msg.id);
+        }
+      });
+    }
   }
 
   void _showMessageContextMenu(ChatMessage msg) {
@@ -439,75 +454,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
             // Messages list with Telegram bubble styling & grouping
             Expanded(
-              child: VBubbleScope(
-                style: VBubbleStyle.telegram,
-                theme: VBubbleTheme.telegramDark(),
-                config: const VBubbleConfig(patterns: VPatternConfig.markdown),
-                isSelectionMode: _isSelectionMode,
-                selectedIds: _selectedMessageIds,
-                callbacks: VBubbleCallbacks(
-                  onTap: (messageId) {
-                    if (_isSelectionMode) {
-                      setState(() {
-                        if (_selectedMessageIds.contains(messageId)) {
-                          _selectedMessageIds.remove(messageId);
-                          if (_selectedMessageIds.isEmpty) {
-                            _isSelectionMode = false;
-                          }
-                        } else {
-                          _selectedMessageIds.add(messageId);
-                        }
-                      });
-                    }
-                  },
-                  onLongPress: (messageId, position) {
-                    final msg = thread.messages.firstWhere(
-                      (m) => m.id == messageId,
-                      orElse: () => thread.messages.first,
-                    );
-                    _showMessageContextMenu(msg);
-                  },
-                  onSwipeReply: (messageId) {
-                    HapticFeedback.mediumImpact();
-                    final msg = thread.messages.firstWhere(
-                      (m) => m.id == messageId,
-                      orElse: () => thread.messages.first,
-                    );
-                    setState(() {
-                      _replyingMessage = msg;
-                    });
-                  },
-                  onReactionTap: (messageId, emoji, position) {
-                    HapticFeedback.lightImpact();
-                    ref
-                        .read(chatProvider.notifier)
-                        .toggleReaction(
-                          threadId: widget.threadId,
-                          messageId: messageId,
-                          emoji: emoji,
-                        );
-                  },
-                  onPollVote: (messageId, optionId) {
-                    HapticFeedback.mediumImpact();
-                    ref
-                        .read(chatProvider.notifier)
-                        .votePoll(
-                          threadId: widget.threadId,
-                          messageId: messageId,
-                          optionId: optionId,
-                        );
-                  },
-                  onPatternTap: (match) async {
-                    if (match.patternId == 'url') {
-                      final uri = Uri.tryParse(match.matchedText);
-                      if (uri != null && await canLaunchUrl(uri)) {
-                        await launchUrl(uri);
-                      }
-                    }
-                  },
-                ),
-                child: _buildMessagesListView(thread),
-              ),
+              child: _buildMessagesListView(thread),
             ),
 
             // AI Suggestion Chips (if available)
@@ -874,13 +821,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     // Resolve continuous message grouping (Telegram radius & tail behavior)
     final groupingInfos = messages.map((m) {
-      return VMessageGroupingInfo(
+      return MessageGroupingInfo(
         senderId: m.isMe ? 'me' : (m.senderName ?? 'peer'),
         sentAt: m.sentAt ?? DateTime.now(),
       );
     }).toList();
 
-    final positions = VMessageGrouping.resolve(
+    final positions = MessageGrouping.resolve(
       groupingInfos,
       timeThreshold: const Duration(minutes: 2),
     );
@@ -901,10 +848,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (showDateChip)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: VDateChip(date: 'Today'),
-              ),
+              const DateSeparatorChip(text: 'Today'),
             _buildTelegramBubble(msg, groupPos, isAi),
           ],
         );
@@ -914,7 +858,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Widget _buildTelegramBubble(
     ChatMessage msg,
-    VMessageGroupPosition groupPos,
+    MessageGroupPosition groupPos,
     bool isAi,
   ) {
     final isMe = msg.isMe;
@@ -927,141 +871,120 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     // 1. Image message
     if (msg.type == MessageType.image && msg.mediaUrl != null) {
-      return VImageBubble(
+      return ImageMessageBubble(
         messageId: msg.id,
         isMeSender: isMe,
         time: msg.time,
-        status:
-            msg.status ?? (isMe ? VMessageStatus.read : VMessageStatus.sent),
+        status: msg.status ?? (isMe ? MessageStatus.read : MessageStatus.sent),
         groupPosition: groupPos,
-        senderName: senderName,
-        senderColor: senderColor,
-        replyTo: msg.replyTo,
-        reactions: msg.reactions,
-        searchQuery: _searchQuery,
+        imageUrl: msg.mediaUrl!,
         caption: msg.text.isNotEmpty ? msg.text : null,
-        imageFile: VPlatformFile.fromUrl(networkUrl: msg.mediaUrl!),
+        reactions: msg.reactions,
+        onTap: () => _onBubbleTap(msg),
+        onLongPress: () => _showMessageContextMenu(msg),
+        onReactionTap: (emoji) => ref.read(chatProvider.notifier).toggleReaction(
+          threadId: widget.threadId,
+          messageId: msg.id,
+          emoji: emoji,
+        ),
       );
     }
 
     // 2. Voice Note message
     if (msg.type == MessageType.voiceNote) {
-      return VCustomBubble(
-        messageId: msg.id,
-        isMeSender: isMe,
-        time: msg.time,
-        groupPosition: groupPos,
-        senderName: senderName,
-        senderColor: senderColor,
-        status:
-            msg.status ?? (isMe ? VMessageStatus.read : VMessageStatus.sent),
-        replyTo: msg.replyTo,
+      return BubbleContainer(
+        isMe: isMe,
+        position: groupPos,
         reactions: msg.reactions,
-        data: CustomPayload(msg),
-        builder: (context, data) {
-          final m = data.payload as ChatMessage;
-          return VoiceNoteBubble(
-            durationSeconds: m.voiceDurationSeconds > 0
-                ? m.voiceDurationSeconds
+        onLongPress: () => _showMessageContextMenu(msg),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: VoiceNoteBubble(
+            durationSeconds: msg.voiceDurationSeconds > 0
+                ? msg.voiceDurationSeconds
                 : 10,
-            isMe: m.isMe,
-          );
-        },
+            isMe: msg.isMe,
+          ),
+        ),
       );
     }
 
     // 3. File attachment message
     if (msg.type == MessageType.file) {
-      return VFileBubble(
+      return FileMessageBubble(
         messageId: msg.id,
         isMeSender: isMe,
         time: msg.time,
-        status:
-            msg.status ?? (isMe ? VMessageStatus.read : VMessageStatus.sent),
+        status: msg.status ?? (isMe ? MessageStatus.read : MessageStatus.sent),
         groupPosition: groupPos,
-        senderName: senderName,
-        senderColor: senderColor,
-        replyTo: msg.replyTo,
+        fileName: msg.fileName ?? 'file.pdf',
+        fileSize: msg.fileSize ?? 1024000,
+        fileUrl: msg.mediaUrl ?? 'https://quest.app/files/file.pdf',
         reactions: msg.reactions,
-        searchQuery: _searchQuery,
-        file: VPlatformFile.fromUrl(
-          networkUrl:
-              msg.mediaUrl ??
-              'https://quest.app/files/${msg.fileName ?? "file.pdf"}',
-          fileSize: msg.fileSize ?? 1024000,
-        ),
+        onLongPress: () => _showMessageContextMenu(msg),
       );
     }
 
     // 4. Poll message
     if (msg.type == MessageType.poll && msg.pollData != null) {
-      return VPollBubble(
+      return PollMessageBubble(
         messageId: msg.id,
         isMeSender: isMe,
         time: msg.time,
         groupPosition: groupPos,
-        senderName: senderName,
-        senderColor: senderColor,
-        replyTo: msg.replyTo,
-        reactions: msg.reactions,
-        searchQuery: _searchQuery,
         pollData: msg.pollData!,
+        reactions: msg.reactions,
+        onVote: (optId) => ref.read(chatProvider.notifier).votePoll(
+          threadId: widget.threadId,
+          messageId: msg.id,
+          optionId: optId,
+        ),
       );
     }
 
     // 5. Video message
     if (msg.type == MessageType.video) {
-      return VCustomBubble(
-        messageId: msg.id,
-        isMeSender: isMe,
-        time: msg.time,
-        status:
-            msg.status ?? (isMe ? VMessageStatus.read : VMessageStatus.sent),
-        groupPosition: groupPos,
-        senderName: senderName,
-        senderColor: senderColor,
-        replyTo: msg.replyTo,
+      return BubbleContainer(
+        isMe: isMe,
+        position: groupPos,
         reactions: msg.reactions,
-        data: CustomPayload(msg),
-        builder: (context, data) {
-          final m = data.payload as ChatMessage;
-          return Container(
-            width: 200,
-            height: 150,
-            decoration: BoxDecoration(
-              color: Colors.black38,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                const Icon(Icons.play_circle_fill, color: Colors.white, size: 48),
-                if (m.text.isNotEmpty)
-                  Positioned(
-                    bottom: 8,
-                    left: 8,
-                    right: 8,
-                    child: Text(
-                      m.text,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+        onLongPress: () => _showMessageContextMenu(msg),
+        child: Container(
+          width: 200,
+          height: 150,
+          decoration: BoxDecoration(
+            color: Colors.black38,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              const Icon(Icons.play_circle_fill, color: Colors.white, size: 48),
+              if (msg.text.isNotEmpty)
+                Positioned(
+                  bottom: 8,
+                  left: 8,
+                  right: 8,
+                  child: Text(
+                    msg.text,
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                   ),
-              ],
-            ),
-          );
-        },
+                ),
+            ],
+          ),
+        ),
       );
     }
 
     // 6. Standard Text message
-    return VTextBubble(
+    return TextMessageBubble(
       messageId: msg.id,
       isMeSender: isMe,
       time: msg.time,
       text: msg.text,
-      status: msg.status ?? (isMe ? VMessageStatus.read : VMessageStatus.sent),
+      status: msg.status ?? (isMe ? MessageStatus.read : MessageStatus.sent),
       groupPosition: groupPos,
       senderName: senderName,
       senderColor: senderColor,
@@ -1069,13 +992,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       reactions: msg.reactions,
       searchQuery: _searchQuery,
       linkPreview: msg.linkTargetRoute != null
-          ? VLinkPreviewData(
+          ? ChatLinkPreviewData(
               url: msg.linkTargetRoute!,
               title: msg.linkTitle ?? 'Explore Quest',
-              description: msg.linkSubtitle ?? 'Discover community quests',
-              layout: VLinkPreviewLayout.sideMedia,
+              desc: msg.linkSubtitle ?? 'Discover community quests',
+              layout: LinkPreviewLayout.sideMedia,
             )
           : null,
+      onTap: () => _onBubbleTap(msg),
+      onLongPress: () => _showMessageContextMenu(msg),
+      onReactionTap: (emoji) => ref.read(chatProvider.notifier).toggleReaction(
+        threadId: widget.threadId,
+        messageId: msg.id,
+        emoji: emoji,
+      ),
     );
   }
 

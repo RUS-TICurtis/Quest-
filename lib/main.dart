@@ -14,10 +14,15 @@ void main() async {
 
   await Env.init();
 
-  await Supabase.initialize(
-    url: Env.supabaseUrl,
-    publishableKey: Env.supabaseAnonKey,
-  );
+  // Non-blocking initialization for offline-first resilience
+  try {
+    await Supabase.initialize(
+      url: Env.supabaseUrl,
+      publishableKey: Env.supabaseAnonKey,
+    );
+  } catch (e) {
+    debugPrint('Supabase offline initialization fallback: $e');
+  }
 
   // Initialize device notification channels
   await AppNotificationService().initialize();

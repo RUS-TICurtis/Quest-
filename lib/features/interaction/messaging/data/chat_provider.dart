@@ -1,5 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:v_chat_bubbles/v_chat_bubbles.dart';
+import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/features/interaction/messaging/data/chat_repository.dart';
 
 enum MessageType {
@@ -27,13 +27,13 @@ class ChatMessage {
   final String? linkSubtitle;
   final String? linkTargetRoute;
   final DateTime? sentAt;
-  final VMessageStatus? status;
-  final VReplyData? replyTo;
-  final List<VBubbleReaction> reactions;
+  final MessageStatus? status;
+  final ReplyData? replyTo;
+  final List<BubbleReaction> reactions;
   final String? mediaUrl;
   final String? fileName;
   final int? fileSize;
-  final VPollData? pollData;
+  final PollData? pollData;
   final bool isPinned;
   final String? senderName;
 
@@ -78,13 +78,13 @@ class ChatMessage {
     String? linkSubtitle,
     String? linkTargetRoute,
     DateTime? sentAt,
-    VMessageStatus? status,
-    VReplyData? replyTo,
-    List<VBubbleReaction>? reactions,
+    MessageStatus? status,
+    ReplyData? replyTo,
+    List<BubbleReaction>? reactions,
     String? mediaUrl,
     String? fileName,
     int? fileSize,
-    VPollData? pollData,
+    PollData? pollData,
     bool? isPinned,
     String? senderName,
   }) {
@@ -350,11 +350,11 @@ class ChatNotifier extends StreamNotifier<ChatState> {
     String? linkTitle,
     String? linkSubtitle,
     String? linkTargetRoute,
-    VReplyData? replyTo,
+    ReplyData? replyTo,
     String? mediaUrl,
     String? fileName,
     int? fileSize,
-    VPollData? pollData,
+    PollData? pollData,
   }) async {
     await _repository.sendMessage(
       threadId: threadId,

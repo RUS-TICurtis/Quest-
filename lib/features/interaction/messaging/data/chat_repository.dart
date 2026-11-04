@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:v_chat_bubbles/v_chat_bubbles.dart';
+import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/core/network/network_info.dart';
 import 'package:quest/core/storage/local_database_service.dart';
 import 'package:quest/core/storage/models/local_chat_room.dart';
@@ -20,11 +20,11 @@ abstract class ChatRepository {
     String? linkTitle,
     String? linkSubtitle,
     String? linkTargetRoute,
-    VReplyData? replyTo,
+    ReplyData? replyTo,
     String? mediaUrl,
     String? fileName,
     int? fileSize,
-    VPollData? pollData,
+    PollData? pollData,
   });
   Future<void> sendVoiceNote(String threadId);
   Future<void> markThreadRead(String threadId);
@@ -116,7 +116,7 @@ class SupabaseChatRepository implements ChatRepository {
             (e) => e.toString().split('.').last == m.type,
             orElse: () => MessageType.text,
           ),
-          status: VMessageStatus.read,
+          status: MessageStatus.read,
         );
       }).toList();
 
@@ -245,11 +245,11 @@ class SupabaseChatRepository implements ChatRepository {
     String? linkTitle,
     String? linkSubtitle,
     String? linkTargetRoute,
-    VReplyData? replyTo,
+    ReplyData? replyTo,
     String? mediaUrl,
     String? fileName,
     int? fileSize,
-    VPollData? pollData,
+    PollData? pollData,
   }) async {
     final now = DateTime.now();
     final timeStr =

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quest/core/network/network_info.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 
 class MainShell extends ConsumerWidget {
@@ -37,106 +38,141 @@ class MainShell extends ConsumerWidget {
     }
   }
 
-
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final idx = _selectedIndex(context);
     final isWide = MediaQuery.of(context).size.width >= 768;
-    
+
+    final isOnlineAsync = ref.watch(isOnlineProvider);
+    final isOnline = isOnlineAsync.value ?? true;
+
     final chatStateAsync = ref.watch(chatProvider);
     final chatState = chatStateAsync.value;
-    final unreadCount = chatState?.threads.fold<int>(0, (sum, t) => sum + t.unreadCount) ?? 0;
+    final unreadCount =
+        chatState?.threads.fold<int>(0, (sum, t) => sum + t.unreadCount) ?? 0;
 
-    if (isWide) {
-      // Desktop/tablet: side navigation rail
-      return Scaffold(
-        backgroundColor: context.colors.background,
-        body: Row(
-          children: [
-            NavigationRail(
-              backgroundColor: context.colors.surface,
-              selectedIndex: idx,
-              onDestinationSelected: (i) => _onTap(context, i),
-              labelType: NavigationRailLabelType.all,
-              selectedIconTheme: IconThemeData(color: context.colors.questBlue),
-              selectedLabelTextStyle: TextStyle(
-                color: context.colors.questBlue,
-                fontWeight: FontWeight.w600,
-              ),
-              unselectedIconTheme: IconThemeData(
-                color: context.colors.textMuted,
-              ),
-              unselectedLabelTextStyle: TextStyle(
-                color: context.colors.textMuted,
-              ),
-              leading: Padding(
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: context.colors.questBlue,
-                        borderRadius: BorderRadius.circular(10),
-                        boxShadow: [
-                          BoxShadow(
-                            color: context.colors.questBlue.withValues(
-                              alpha: 0.4,
-                            ),
-                            blurRadius: 12,
-                          ),
-                        ],
-                      ),
-                      child: Center(
-                        child: Icon(Icons.bolt, color: Colors.white, size: 22),
-                      ),
-                    ),
-                    SizedBox(height: 6),
+    Widget bodyWithOfflineBanner(Widget content) {
+      return Column(
+        children: [
+          if (!isOnline)
+            Container(
+              width: double.infinity,
+              color: context.colors.amber.withValues(alpha: 0.9),
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 12),
+              child: SafeArea(
+                bottom: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    Icon(Icons.wifi_off, size: 14, color: Colors.black87),
+                    SizedBox(width: 6),
                     Text(
-                      'Quest',
+                      'Offline Mode — actions will sync when reconnected',
                       style: TextStyle(
+                        fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                        fontSize: 13,
+                        color: Colors.black87,
                       ),
                     ),
                   ],
                 ),
               ),
-              destinations: [
-                NavigationRailDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home),
-                  label: Text('Home'),
-                ),
-
-                NavigationRailDestination(
-                  icon: Icon(Icons.explore_outlined),
-                  selectedIcon: Icon(Icons.explore),
-                  label: Text('Explore'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.add_circle_outline),
-                  selectedIcon: Icon(Icons.add_circle),
-                  label: Text('Create'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.people_alt_outlined),
-                  selectedIcon: Icon(Icons.people_alt),
-                  label: Text('Connect'),
-                ),
-                NavigationRailDestination(
-                  icon: Icon(Icons.person_outline),
-                  selectedIcon: Icon(Icons.person),
-                  label: Text('You'),
-                ),
-              ],
             ),
-            VerticalDivider(width: 1),
-            Expanded(child: child),
-          ],
+          Expanded(child: content),
+        ],
+      );
+    }
+
+    if (isWide) {
+      // Desktop/tablet: side navigation rail
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: bodyWithOfflineBanner(
+          Row(
+            children: [
+              NavigationRail(
+                backgroundColor: context.colors.surface,
+                selectedIndex: idx,
+                onDestinationSelected: (i) => _onTap(context, i),
+                labelType: NavigationRailLabelType.all,
+                selectedIconTheme:
+                    IconThemeData(color: context.colors.questBlue),
+                selectedLabelTextStyle: TextStyle(
+                  color: context.colors.questBlue,
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedIconTheme: IconThemeData(
+                  color: context.colors.textMuted,
+                ),
+                unselectedLabelTextStyle: TextStyle(
+                  color: context.colors.textMuted,
+                ),
+                leading: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 24),
+                  child: Column(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: context.colors.questBlue,
+                          borderRadius: BorderRadius.circular(10),
+                          boxShadow: [
+                            BoxShadow(
+                              color: context.colors.questBlue.withValues(
+                                alpha: 0.4,
+                              ),
+                              blurRadius: 12,
+                            ),
+                          ],
+                        ),
+                        child: const Center(
+                          child: Icon(Icons.bolt, color: Colors.white, size: 22),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Quest',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                destinations: [
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: Text('Home'),
+                  ),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.explore_outlined),
+                    selectedIcon: Icon(Icons.explore),
+                    label: Text('Explore'),
+                  ),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.add_circle_outline, size: 28),
+                    selectedIcon: Icon(Icons.add_circle, size: 28),
+                    label: Text('Create'),
+                  ),
+                  NavigationRailDestination(
+                    icon: _buildConnectIcon(context, unreadCount, false),
+                    selectedIcon: _buildConnectIcon(context, unreadCount, true),
+                    label: const Text('Connect'),
+                  ),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.person_outline),
+                    selectedIcon: Icon(Icons.person),
+                    label: Text('You'),
+                  ),
+                ],
+              ),
+              Expanded(child: child),
+            ],
+          ),
         ),
       );
     }
@@ -144,7 +180,7 @@ class MainShell extends ConsumerWidget {
     // Mobile: bottom navigation bar (hidden on Create screen for immersive camera)
     return Scaffold(
       backgroundColor: context.colors.background,
-      body: child,
+      body: bodyWithOfflineBanner(child),
       bottomNavigationBar: idx == 2
           ? null
           : Container(
@@ -154,50 +190,53 @@ class MainShell extends ConsumerWidget {
                 ),
               ),
               child: BottomNavigationBar(
-          currentIndex: idx,
-          onTap: (i) => _onTap(context, i),
-          backgroundColor: context.colors.background,
-          elevation: 0,
-          type: BottomNavigationBarType.fixed,
-          selectedItemColor: context.colors.questBlue,
-          unselectedItemColor: context.colors.textMuted,
-          showSelectedLabels: true,
-          showUnselectedLabels: true,
-          selectedLabelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-          unselectedLabelStyle: TextStyle(fontWeight: FontWeight.normal, fontSize: 11),
-          items: [
-            BottomNavigationBarItem(
-              icon: Icon(Icons.home_outlined),
-              activeIcon: Icon(Icons.home),
-              label: 'Home',
+                currentIndex: idx,
+                onTap: (i) => _onTap(context, i),
+                backgroundColor: context.colors.background,
+                elevation: 0,
+                type: BottomNavigationBarType.fixed,
+                selectedItemColor: context.colors.questBlue,
+                unselectedItemColor: context.colors.textMuted,
+                showSelectedLabels: true,
+                showUnselectedLabels: true,
+                selectedLabelStyle:
+                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
+                unselectedLabelStyle:
+                    const TextStyle(fontWeight: FontWeight.normal, fontSize: 11),
+                items: [
+                  const BottomNavigationBarItem(
+                    icon: Icon(Icons.home_outlined),
+                    activeIcon: Icon(Icons.home),
+                    label: 'Home',
+                  ),
+                  const BottomNavigationBarItem(
+                    icon: Icon(Icons.explore_outlined),
+                    activeIcon: Icon(Icons.explore),
+                    label: 'Explore',
+                  ),
+                  const BottomNavigationBarItem(
+                    icon: Icon(Icons.add_circle_outline, size: 28),
+                    activeIcon: Icon(Icons.add_circle, size: 28),
+                    label: 'Create',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: _buildConnectIcon(context, unreadCount, false),
+                    activeIcon: _buildConnectIcon(context, unreadCount, true),
+                    label: 'Connect',
+                  ),
+                  const BottomNavigationBarItem(
+                    icon: Icon(Icons.person_outline),
+                    activeIcon: Icon(Icons.person),
+                    label: 'You',
+                  ),
+                ],
+              ),
             ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.explore_outlined),
-              activeIcon: Icon(Icons.explore),
-              label: 'Explore',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.add_circle_outline, size: 28),
-              activeIcon: Icon(Icons.add_circle, size: 28),
-              label: 'Create',
-            ),
-            BottomNavigationBarItem(
-              icon: _buildConnectIcon(context, unreadCount, false),
-              activeIcon: _buildConnectIcon(context, unreadCount, true),
-              label: 'Connect',
-            ),
-            BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline),
-              activeIcon: Icon(Icons.person),
-              label: 'You',
-            ),
-          ],
-        ),
-      ),
     );
   }
 
-  Widget _buildConnectIcon(BuildContext context, int unreadCount, bool isActive) {
+  Widget _buildConnectIcon(
+      BuildContext context, int unreadCount, bool isActive) {
     return Stack(
       clipBehavior: Clip.none,
       children: [

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,11 +9,25 @@ class NetworkInfo {
 
   Future<bool> get isConnected async {
     final results = await _connectivity.checkConnectivity();
-    // In connectivity_plus > 5.0.0, checkConnectivity returns a List<ConnectivityResult>
     return !results.contains(ConnectivityResult.none);
+  }
+
+  Stream<bool> get onConnectivityChanged {
+    return _connectivity.onConnectivityChanged.map(
+      (results) => !results.contains(ConnectivityResult.none),
+    );
   }
 }
 
 final networkInfoProvider = Provider<NetworkInfo>((ref) {
   return NetworkInfo(Connectivity());
+});
+
+/// Reactive stream notifier for real-time online/offline status throughout the entire app
+final isOnlineProvider = StreamProvider<bool>((ref) async* {
+  final net = ref.watch(networkInfoProvider);
+  // Yield initial check immediately
+  yield await net.isConnected;
+  // Yield subsequent changes
+  yield* net.onConnectivityChanged;
 });
