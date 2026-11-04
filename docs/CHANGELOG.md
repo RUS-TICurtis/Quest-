@@ -3,6 +3,10 @@
 _Last Modified: 2026-11-04_
 
 ## 2026-11-04 — MVP Pivot: Remove VLC, Enable Offline-First Startup, Restore SMS & Group Texting
+- **Device Contacts & Dynamic User Discovery**:
+  - Added READ_CONTACTS and WRITE_CONTACTS to AndroidManifest.xml.
+  - Added lutter_contacts: ^2.6.0 and built DeviceContactsService (lib/core/contacts/device_contacts_service.dart).
+  - Upgraded UserDiscoveryScreen with segmented tabs for discovering real Supabase network profiles and device contacts for SMS texting with active runtime permission prompts.
 - **Massive APK Size Reduction (~43 MB Saved)**:
   - Completely purged `v_chat_bubbles: ^2.2.0` and its transitively bundled `v_chat_voice_player` / `flutter_vlc_player` / `libvlc.so` native binaries.
   - Implemented lightweight, custom-built, production-grade chat bubble widgets ([`custom_chat_bubbles.dart`](lib/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart), [`bubble_types.dart`](lib/features/interaction/messaging/presentation/widgets/bubbles/bubble_types.dart)).
