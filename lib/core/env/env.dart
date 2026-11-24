@@ -74,4 +74,9 @@ class Env {
       const String.fromEnvironment('IMAGEKIT_PUBLIC_KEY', defaultValue: '').isNotEmpty
           ? const String.fromEnvironment('IMAGEKIT_PUBLIC_KEY')
           : dotenv.env['IMAGEKIT_PUBLIC_KEY'];
+
+  static String get geminiApiKey =>
+      const String.fromEnvironment('GEMINI_API_KEY', defaultValue: '').isNotEmpty
+          ? const String.fromEnvironment('GEMINI_API_KEY')
+          : (dotenv.env['GEMINI_API_KEY'] ?? '');
 }

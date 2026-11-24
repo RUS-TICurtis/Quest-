@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
 
 class MessagesScreen extends ConsumerStatefulWidget {
   final int categoryIndex;
@@ -220,51 +221,14 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         child: Row(
           children: [
             // Circular Avatar with online pip
-            Stack(
-              children: [
-                CircleAvatar(
-                  radius: 25,
-                  backgroundColor: avatarColor.withValues(alpha: 0.2),
-                  backgroundImage: thread.avatarUrl != null
-                      ? NetworkImage(thread.avatarUrl!)
-                      : null,
-                  child: thread.avatarUrl == null
-                      ? (isAi
-                            ? Icon(
-                                Icons.auto_awesome,
-                                color: avatarColor,
-                                size: 24,
-                              )
-                            : Text(
-                                thread.name.isNotEmpty ? thread.name[0] : 'Q',
-                                style: TextStyle(
-                                  color: avatarColor,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ))
-                      : null,
-                ),
-                if (thread.isOnline || isAi)
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 13,
-                      height: 13,
-                      decoration: BoxDecoration(
-                        color: isAi
-                            ? context.colors.questBlue
-                            : const Color(0xFF00C853),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: context.colors.background,
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+            AppAvatar(
+              name: thread.name,
+              avatarUrl: thread.avatarUrl,
+              radius: 25,
+              backgroundColor: isAi ? avatarColor.withValues(alpha: 0.2) : null,
+              foregroundColor: isAi ? avatarColor : null,
+              isOnline: thread.isOnline || isAi,
+              showOnlineBadge: thread.isOnline || isAi,
             ),
 
             const SizedBox(width: 12),
@@ -405,52 +369,55 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             children: [
               ListTile(
                 leading: Icon(
-                  Icons.push_pin_outlined,
-                  color: context.colors.textPrimary,
+                  thread.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  color: context.colors.questBlue,
                 ),
                 title: Text(
                   thread.isPinned ? 'Unpin from top' : 'Pin to top',
                   style: TextStyle(color: context.colors.textPrimary),
                 ),
                 onTap: () {
+                  HapticFeedback.lightImpact();
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('${thread.name} pinned status updated'),
-                    ),
-                  );
+                  ref.read(chatProvider.notifier).togglePinThread(thread.id);
                 },
               ),
               ListTile(
                 leading: Icon(
-                  Icons.volume_off_rounded,
+                  thread.isMuted
+                      ? Icons.notifications_active_outlined
+                      : Icons.volume_off_rounded,
                   color: context.colors.textPrimary,
                 ),
                 title: Text(
-                  thread.isMuted ? 'Unmute' : 'Mute notifications',
+                  thread.isMuted ? 'Unmute notifications' : 'Mute notifications',
                   style: TextStyle(color: context.colors.textPrimary),
                 ),
                 onTap: () {
+                  HapticFeedback.lightImpact();
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Notifications for ${thread.name} toggled'),
-                    ),
-                  );
+                  ref.read(chatProvider.notifier).toggleMuteThread(thread.id);
                 },
               ),
               ListTile(
                 leading: Icon(
-                  Icons.mark_chat_read_outlined,
+                  thread.unreadCount > 0
+                      ? Icons.mark_chat_read_outlined
+                      : Icons.mark_chat_unread_outlined,
                   color: context.colors.textPrimary,
                 ),
                 title: Text(
-                  'Mark as read',
+                  thread.unreadCount > 0 ? 'Mark as read' : 'Mark as unread',
                   style: TextStyle(color: context.colors.textPrimary),
                 ),
                 onTap: () {
+                  HapticFeedback.lightImpact();
                   Navigator.pop(ctx);
-                  ref.read(chatProvider.notifier).markThreadRead(thread.id);
+                  if (thread.unreadCount > 0) {
+                    ref.read(chatProvider.notifier).markThreadRead(thread.id);
+                  } else {
+                    ref.read(chatProvider.notifier).markThreadUnread(thread.id);
+                  }
                 },
               ),
               ListTile(
@@ -464,15 +431,48 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 ),
                 onTap: () {
                   Navigator.pop(ctx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('${thread.name} deleted')),
-                  );
+                  _confirmDeleteThread(context, thread);
                 },
               ),
             ],
           ),
         );
       },
+    );
+  }
+
+  void _confirmDeleteThread(BuildContext context, ChatThread thread) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: context.colors.surface,
+        title: Text(
+          'Delete conversation?',
+          style: TextStyle(color: context.colors.textPrimary),
+        ),
+        content: Text(
+          'Are you sure you want to delete this chat with ${thread.name}? This will remove all messages from your device.',
+          style: TextStyle(color: context.colors.textMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text('Cancel', style: TextStyle(color: context.colors.textMuted)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: context.colors.crimson,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              ref.read(chatProvider.notifier).deleteThread(thread.id);
+            },
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -52,7 +52,8 @@ class FeedVideoPool extends Notifier<int> {
   }
 
   void _activateWindow(int centerIndex) {
-    for (int i = centerIndex - 1; i <= centerIndex + 1; i++) {
+    // Preload previous 1 and next 2 videos to eliminate swipe buffering
+    for (int i = centerIndex - 1; i <= centerIndex + 2; i++) {
       if (i >= 0 && i < _urls.length) {
         if (!_entries.containsKey(i)) {
           _initializeEntry(
@@ -69,7 +70,10 @@ class FeedVideoPool extends Notifier<int> {
 
     if (url.isEmpty) return;
 
-    final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    final controller = VideoPlayerController.networkUrl(
+      Uri.parse(url),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
     final entry = PoolEntry(controller);
     _entries[index] = entry;
 
@@ -78,7 +82,8 @@ class FeedVideoPool extends Notifier<int> {
       controller.setLooping(true);
       entry.isInitialized = true;
 
-      if (autoPlay && index == _currentIndex && !_isGloballyPaused) {
+      // Play immediately if this index is active (either requested or user swiped here during init)
+      if (index == _currentIndex && !_isGloballyPaused) {
         controller.play();
       }
       state++;
@@ -91,7 +96,7 @@ class FeedVideoPool extends Notifier<int> {
   void _disposeOutsideWindow(int centerIndex) {
     final keysToRemove = <int>[];
     for (final key in _entries.keys) {
-      if (key < centerIndex - 1 || key > centerIndex + 1) {
+      if (key < centerIndex - 1 || key > centerIndex + 2) {
         keysToRemove.add(key);
       }
     }

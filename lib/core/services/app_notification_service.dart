@@ -34,6 +34,12 @@ class AppNotificationService {
   Future<void> initialize() async {
     if (_initialized) return;
 
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
+      _initialized = true;
+      debugPrint('[AppNotificationService] Skipped for web / Windows platform.');
+      return;
+    }
+
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const darwinInit = DarwinInitializationSettings(
       requestAlertPermission: true,
@@ -99,7 +105,7 @@ class AppNotificationService {
 
   /// Shows an indeterminate progress notification while uploading.
   Future<void> showUploadProgress(String statusText) async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _uploadChannelId,
@@ -121,7 +127,7 @@ class AppNotificationService {
 
   /// Replaces the progress notification with a completion alert.
   Future<void> showUploadComplete({bool usedFallback = false}) async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
     await _plugin.cancel(uploadProgressId);
     final body = usedFallback
         ? 'Your video is live! (Cloudinary backup)'
@@ -141,7 +147,7 @@ class AppNotificationService {
 
   /// Shows a notification when an upload fails.
   Future<void> showUploadFailed() async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
     await _plugin.cancel(uploadProgressId);
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -168,7 +174,7 @@ class AppNotificationService {
     required String senderName,
     required String preview,
   }) async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _chatChannelId,
@@ -189,7 +195,7 @@ class AppNotificationService {
     required String title,
     required String body,
   }) async {
-    if (!_initialized) return;
+    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         _generalChannelId,
@@ -204,5 +210,8 @@ class AppNotificationService {
   }
 
   /// Cancels all active notifications.
-  Future<void> cancelAll() => _plugin.cancelAll();
+  Future<void> cancelAll() {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return Future.value();
+    return _plugin.cancelAll();
+  }
 }

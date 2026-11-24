@@ -1,0 +1,331 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
+import 'package:quest/core/storage/local_database_service.dart';
+
+class InAppShareSheet extends ConsumerWidget {
+  final String title;
+  final String subtitle;
+  final String? thumbnailUrl;
+  final String shareUrl;
+  final String? authorName;
+  final String? authorAvatarUrl;
+  final VoidCallback? onShared;
+
+  const InAppShareSheet({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    this.thumbnailUrl,
+    required this.shareUrl,
+    this.authorName,
+    this.authorAvatarUrl,
+    this.onShared,
+  });
+
+  static Future<void> show({
+    required BuildContext context,
+    required String title,
+    required String subtitle,
+    String? thumbnailUrl,
+    required String shareUrl,
+    String? authorName,
+    String? authorAvatarUrl,
+    VoidCallback? onShared,
+  }) {
+    HapticFeedback.lightImpact();
+    return showModalBottomSheet(
+      context: context,
+      backgroundColor: context.colors.surface,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => InAppShareSheet(
+        title: title,
+        subtitle: subtitle,
+        thumbnailUrl: thumbnailUrl,
+        shareUrl: shareUrl,
+        authorName: authorName,
+        authorAvatarUrl: authorAvatarUrl,
+        onShared: onShared,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final chatState = ref.watch(chatProvider).value;
+    final localDb = ref.read(localDatabaseProvider);
+    final localRooms = localDb.chatRoomsBox.values.toList();
+
+    // Collect distinct chat targets
+    final List<({String id, String name, String? avatar})> chatTargets = [];
+
+    if (chatState != null && chatState.threads.isNotEmpty) {
+      for (final t in chatState.threads) {
+        if (!t.isAiCoach && !chatTargets.any((item) => item.id == t.id)) {
+          chatTargets.add((id: t.id, name: t.name, avatar: t.avatarUrl));
+        }
+      }
+    }
+
+    for (final r in localRooms) {
+      if (!r.isAiCoach && !chatTargets.any((item) => item.id == r.roomId)) {
+        chatTargets.add((id: r.roomId, name: r.name, avatar: null));
+      }
+    }
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle bar
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: context.colors.border,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Item preview
+            Row(
+              children: [
+                AppAvatar(
+                  name: authorName ?? 'Creator',
+                  avatarUrl: authorAvatarUrl,
+                  radius: 22,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: context.colors.textPrimary,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (subtitle.isNotEmpty)
+                        Text(
+                          subtitle,
+                          style: TextStyle(
+                            color: context.colors.textMuted,
+                            fontSize: 12,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+
+            // In-app share targets heading
+            Text(
+              'SEND DIRECTLY IN QUEST',
+              style: TextStyle(
+                color: context.colors.textMuted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            if (chatTargets.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8.0),
+                child: Text(
+                  'No recent chats found. Start a conversation in Connect!',
+                  style: TextStyle(
+                    color: context.colors.textMuted,
+                    fontSize: 13,
+                  ),
+                ),
+              )
+            else
+              SizedBox(
+                height: 82,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: chatTargets.length,
+                  separatorBuilder: (_, _) => const SizedBox(width: 14),
+                  itemBuilder: (context, idx) {
+                    final target = chatTargets[idx];
+                    return GestureDetector(
+                      onTap: () async {
+                        HapticFeedback.lightImpact();
+                        Navigator.pop(context);
+
+                        // Send directly to thread
+                        final shareText = 'Check out this experience:\n$shareUrl';
+                        await ref.read(chatProvider.notifier).sendMessage(
+                          threadId: target.id,
+                          text: shareText,
+                          type: MessageType.linkPreview,
+                          linkTitle: title,
+                          linkSubtitle: subtitle,
+                          linkTargetRoute: shareUrl,
+                        );
+
+                        onShared?.call();
+
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('✅ Shared with ${target.name}!'),
+                              backgroundColor: context.colors.emerald,
+                              duration: const Duration(seconds: 3),
+                              action: SnackBarAction(
+                                label: 'Open Chat',
+                                textColor: Colors.white,
+                                onPressed: () {
+                                  context.push('/connect/${target.id}');
+                                },
+                              ),
+                            ),
+                          );
+                        }
+                      },
+                      child: SizedBox(
+                        width: 60,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AppAvatar(
+                              name: target.name,
+                              avatarUrl: target.avatar,
+                              radius: 24,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              target.name,
+                              style: TextStyle(
+                                color: context.colors.textPrimary,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w500,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+            const SizedBox(height: 16),
+            Divider(color: context.colors.border, height: 1),
+            const SizedBox(height: 16),
+
+            // Share options
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                _buildOption(
+                  context,
+                  icon: Icons.link_rounded,
+                  label: 'Copy Link',
+                  onTap: () async {
+                    Navigator.pop(context);
+                    await Clipboard.setData(ClipboardData(text: shareUrl));
+                    HapticFeedback.lightImpact();
+                    onShared?.call();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: const Text('📋 Link copied to clipboard!'),
+                          backgroundColor: context.colors.emerald,
+                          duration: const Duration(seconds: 2),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                _buildOption(
+                  context,
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'All Chats',
+                  onTap: () {
+                    Navigator.pop(context);
+                    HapticFeedback.lightImpact();
+                    onShared?.call();
+                    context.push('/connect?tab=messages');
+                  },
+                ),
+                _buildOption(
+                  context,
+                  icon: Icons.groups_outlined,
+                  label: 'Guild Post',
+                  onTap: () {
+                    Navigator.pop(context);
+                    HapticFeedback.lightImpact();
+                    onShared?.call();
+                    context.push('/connect?tab=communities');
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOption(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: context.colors.questBlue.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: context.colors.questBlue, size: 22),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: context.colors.textPrimary,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:quest/features/identity/auth/data/auth_provider.dart';
@@ -153,6 +155,10 @@ class UserState {
     final rawInitials =
         json['initials'] as String? ??
         (rawName.isNotEmpty ? rawName[0].toUpperCase() : 'Q');
+    final parsedArchetypes = (json['archetypes'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        <String>[];
 
     return UserState(
       name: rawName,
@@ -168,11 +174,7 @@ class UserState {
           (json['xp_to_next_level'] as num?)?.toInt() ??
           100,
       streak: (json['streak'] as num?)?.toInt() ?? 0,
-      archetypes:
-          (json['archetypes'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
-          [],
+      archetypes: parsedArchetypes,
       badges:
           (json['badges'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -195,7 +197,11 @@ class UserState {
           [],
       recentlyLeveledUp: json['recentlyLeveledUp'] as bool? ?? false,
       playStyle: json['playStyle'] as String? ?? 'Everything',
-      onboardingCompleted: (json['onboardingCompleted'] ?? json['onboarding_completed']) as bool? ?? false,
+      onboardingCompleted: ((json['onboardingCompleted'] ?? json['onboarding_completed']) as bool? ?? false) ||
+          ((json['username'] as String?)?.trim().isNotEmpty == true) ||
+          parsedArchetypes.isNotEmpty ||
+          ((json['currentXp'] as num?)?.toInt() ?? 0) > 0 ||
+          ((json['level'] as num?)?.toInt() ?? 1) > 1,
     );
   }
 
@@ -226,7 +232,7 @@ class UserNotifier extends AsyncNotifier<UserState> {
   late UserRepository _repository;
 
   @override
-  Future<UserState> build() async {
+  FutureOr<UserState> build() {
     _repository = ref.watch(userRepositoryProvider);
     // Watch authProvider so the user profile re-fetches when authentication state changes
     final authState = ref.watch(authProvider);
@@ -242,48 +248,66 @@ class UserNotifier extends AsyncNotifier<UserState> {
       );
     }
 
+    if (userId.isEmpty) {
+      return UserState.initial();
+    }
+
+    final localStorage = ref.read(localStorageServiceProvider);
+    final cached = localStorage.getProfile();
+
+    // Strictly match cached profile to current userId to prevent account-leakage
+    if (cached != null && cached['userId'] == userId) {
+      final cachedName = (cached['name'] as String?) ?? 'Explorer';
+      final cachedLevel = (cached['level'] as int?) ?? 1;
+      var needed = 100;
+      for (var i = 1; i < cachedLevel; i++) {
+        needed = (needed * 1.25).toInt();
+      }
+      final cachedAvatar = cached['avatarUrl'] as String? ?? '';
+      final cachedUser = UserState.initial().copyWith(
+        name: cachedName,
+        initials: cachedName.isNotEmpty ? cachedName[0].toUpperCase() : 'Q',
+        avatarUrl: cachedAvatar.isEmpty ? null : cachedAvatar,
+        username: cached['username'] as String?,
+        bio: cached['bio'] as String?,
+        currentXp: (cached['xp'] as int?) ?? 0,
+        level: cachedLevel,
+        xpToNextLevel: needed,
+        onboardingCompleted: (cached['onboardingCompleted'] as bool?) ?? true,
+      );
+
+      // Return cached user snapshot synchronously so GoRouter can route to /home
+      // on the very first frame without buffering on the splash screen.
+      unawaited(_refreshUserInBackground(userId, cachedUser));
+      return cachedUser;
+    }
+
+    // No cached profile exists yet (first sign-in on device): fetch from server.
+    return _fetchInitialUser(userId);
+  }
+
+  Future<UserState> _fetchInitialUser(String userId) async {
     final localStorage = ref.read(localStorageServiceProvider);
     try {
-      // Backend is the source of truth.
       var fresh = await _repository.getUser(userId);
       if (userId.isNotEmpty && fresh.onboardingCompleted) {
-        // TEMPORARY (backend dependency): the server does not persist XP/level
-        // yet (needs an award_xp RPC), so locally earned progression is kept
-        // when it is ahead of the server's. Everything else comes from server.
-        final cachedProgress = localStorage.getProfile();
-        if (cachedProgress != null) {
-          final cLevel = cachedProgress['level'] as int;
-          final cXp = cachedProgress['xp'] as int;
-          if (cLevel > fresh.level ||
-              (cLevel == fresh.level && cXp > fresh.currentXp)) {
-            var needed = 100;
-            for (var i = 1; i < cLevel; i++) {
-              needed = (needed * 1.25).toInt();
-            }
-            fresh = fresh.copyWith(
-              level: cLevel,
-              currentXp: cXp,
-              xpToNextLevel: needed,
-            );
-          }
-        }
         await localStorage.saveProfile(
+          userId: userId,
           name: fresh.name,
           avatarUrl: fresh.avatarUrl ?? '',
           xp: fresh.currentXp,
           level: fresh.level,
           username: fresh.username,
           bio: fresh.bio,
+          onboardingCompleted: fresh.onboardingCompleted,
         );
       }
       return fresh;
     } catch (_) {
-      // Offline/backend failure: fall back to the last known snapshot if one
-      // exists, otherwise surface the error (AsyncError) instead of faking data.
       final cached = localStorage.getProfile();
       if (cached == null || userId.isEmpty) rethrow;
       final cachedName = cached['name'] as String;
-      final cachedLevel = cached['level'] as int;
+      final cachedLevel = (cached['level'] as int?) ?? 1;
       var needed = 100;
       for (var i = 1; i < cachedLevel; i++) {
         needed = (needed * 1.25).toInt();
@@ -295,12 +319,47 @@ class UserNotifier extends AsyncNotifier<UserState> {
         avatarUrl: cachedAvatar.isEmpty ? null : cachedAvatar,
         username: cached['username'] as String?,
         bio: cached['bio'] as String?,
-        currentXp: cached['xp'] as int,
+        currentXp: (cached['xp'] as int?) ?? 0,
         level: cachedLevel,
         xpToNextLevel: needed,
-        // The cache is only written after a successful server load.
         onboardingCompleted: true,
       );
+    }
+  }
+
+  Future<void> _refreshUserInBackground(String userId, UserState cachedUser) async {
+    try {
+      var fresh = await _repository.getUser(userId);
+      if (userId.isNotEmpty && fresh.onboardingCompleted) {
+        final cLevel = cachedUser.level;
+        final cXp = cachedUser.currentXp;
+        if (cLevel > fresh.level ||
+            (cLevel == fresh.level && cXp > fresh.currentXp)) {
+          var needed = 100;
+          for (var i = 1; i < cLevel; i++) {
+            needed = (needed * 1.25).toInt();
+          }
+          fresh = fresh.copyWith(
+            level: cLevel,
+            currentXp: cXp,
+            xpToNextLevel: needed,
+          );
+        }
+        final localStorage = ref.read(localStorageServiceProvider);
+        await localStorage.saveProfile(
+          userId: userId,
+          name: fresh.name,
+          avatarUrl: fresh.avatarUrl ?? '',
+          xp: fresh.currentXp,
+          level: fresh.level,
+          username: fresh.username,
+          bio: fresh.bio,
+          onboardingCompleted: fresh.onboardingCompleted,
+        );
+      }
+      state = AsyncData(fresh);
+    } catch (e) {
+      debugPrint('[UserProvider] Background sync note (cache retained): $e');
     }
   }
 
@@ -318,7 +377,9 @@ class UserNotifier extends AsyncNotifier<UserState> {
     }
 
     final localStorage = ref.read(localStorageServiceProvider);
+    final currentUserId = ref.read(authProvider).user?.id;
     await localStorage.saveProfile(
+      userId: currentUserId,
       name: newState.name,
       avatarUrl: newState.avatarUrl ?? '',
       xp: newState.currentXp,

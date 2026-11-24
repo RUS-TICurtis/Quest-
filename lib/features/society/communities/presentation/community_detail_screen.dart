@@ -346,7 +346,7 @@ class CommunityDetailScreen extends ConsumerWidget {
                 label: Text('Community Chat'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  context.push('/messages/1');
+                  context.push('/connect/${community.id}');
                 },
               ),
             ),

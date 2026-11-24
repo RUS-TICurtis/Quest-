@@ -5,7 +5,6 @@ import 'media_purpose.dart';
 import 'media_compressor.dart';
 import 'providers/mux_service.dart';
 import 'providers/cloudinary_service.dart';
-import 'providers/imagekit_service.dart';
 import 'media_upload_result.dart';
 
 /// Callback used to report upload stage transitions to the UI layer.
@@ -20,7 +19,6 @@ typedef UploadStatusCallback = void Function(String statusMessage);
 class MediaServiceGateway {
   static final MuxService _muxService = MuxService();
   static final CloudinaryService _cloudinaryService = CloudinaryService();
-  static final ImageKitService _imageKitService = ImageKitService();
 
   /// Uploads a video [File].
   ///
@@ -168,14 +166,12 @@ class MediaServiceGateway {
 
     switch (purpose) {
       case MediaPurpose.feed:
-        return await _imageKitService.uploadImage(fileToUpload);
       case MediaPurpose.chat:
+      case MediaPurpose.profile:
         return await _cloudinaryService.uploadMedia(
           fileToUpload,
           isVideo: false,
         );
-      case MediaPurpose.profile:
-        return await _imageKitService.uploadImage(fileToUpload);
     }
   }
 

@@ -3,7 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:quest/features/identity/auth/data/auth_repository.dart';
 import 'package:quest/core/storage/local_storage_service.dart';
+import 'package:quest/core/storage/local_database_service.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
+import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
+import 'package:quest/features/interaction/home/data/stories_provider.dart';
+import 'package:quest/features/identity/profile/data/creator_videos_provider.dart';
+import 'package:quest/features/interaction/feed/data/feed_provider.dart';
 
 /// Coarse access level derived from the session. Finer roles (organizer,
 /// admin…) live in `profiles.role` and are enforced server-side.
@@ -63,12 +68,29 @@ class AuthNotifier extends Notifier<AuthState> {
   AuthState build() {
     _repository = ref.watch(authRepositoryProvider);
 
+    String? lastKnownUserId = _repository.currentUser?.id;
+
     // Listen to repository auth changes — cancel subscription on dispose.
     // The stream also carries token refreshes and revoked/expired sessions
     // (user == null), which flow straight into the router redirect.
     final StreamSubscription<User?> sub = _repository.authStateChanges.listen((
       user,
-    ) {
+    ) async {
+      final newUserId = user?.id;
+      if (lastKnownUserId != null && lastKnownUserId != newUserId) {
+        // Account changed or signed out: wipe all previous account data
+        try {
+          await ref.read(localDatabaseProvider).clearUserSessionData();
+          await ref.read(localStorageServiceProvider).clearProfile();
+        } catch (_) {}
+        ref.invalidate(userProvider);
+        ref.invalidate(chatProvider);
+        ref.invalidate(storiesProvider);
+        ref.invalidate(creatorVideosProvider);
+        ref.invalidate(feedControllerProvider);
+      }
+      lastKnownUserId = newUserId;
+
       state = user == null
           ? state.copyWith(clearUser: true, isLoading: false)
           : state.copyWith(user: user, isLoading: false);
@@ -86,9 +108,16 @@ class AuthNotifier extends Notifier<AuthState> {
     } catch (_) {
       // Network failure on remote revoke: local session is still cleared below.
     } finally {
-      // Never leave one account's cached profile for the next account.
-      await ref.read(localStorageServiceProvider).clearProfile();
+      // Completely wipe user session data so next account has zero data leakage
+      try {
+        await ref.read(localDatabaseProvider).clearUserSessionData();
+        await ref.read(localStorageServiceProvider).clearProfile();
+      } catch (_) {}
       ref.invalidate(userProvider);
+      ref.invalidate(chatProvider);
+      ref.invalidate(storiesProvider);
+      ref.invalidate(creatorVideosProvider);
+      ref.invalidate(feedControllerProvider);
       state = state.copyWith(clearUser: true, isLoading: false);
     }
   }
@@ -142,25 +171,14 @@ class AuthNotifier extends Notifier<AuthState> {
         return GoogleAuthOutcome.cancelled;
       }
 
-      final createdAt = DateTime.tryParse(user.createdAt)?.toUtc();
-      final isBrandNew =
-          createdAt != null &&
-          DateTime.now().toUtc().difference(createdAt).inSeconds.abs() < 60;
       final hasProfile = await _repository.hasCompletedProfile(user.id);
-
-      if (intent == GoogleIntent.signIn && isBrandNew && !hasProfile) {
-        await signOut();
-        return GoogleAuthOutcome.noAccount;
-      }
-      if (intent == GoogleIntent.signUp && !isBrandNew && hasProfile) {
-        await signOut();
-        return GoogleAuthOutcome.accountExists;
-      }
-
       state = state.copyWith(user: user, isLoading: false);
-      return isBrandNew
-          ? GoogleAuthOutcome.createdAccount
-          : GoogleAuthOutcome.signedIn;
+
+      // Returning users with an existing profile sign straight in.
+      // New users without an established profile are sent to onboarding to pick their handle.
+      return hasProfile
+          ? GoogleAuthOutcome.signedIn
+          : GoogleAuthOutcome.createdAccount;
     } catch (e) {
       state = state.copyWith(isLoading: false);
       rethrow;

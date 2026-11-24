@@ -26,29 +26,38 @@ class SupabaseLeaderboardRepository implements LeaderboardRepository {
 
   @override
   Future<List<GuildRanking>> getGuilds() async {
-    // For now returning mock data since guilds wasn't in our schema yet
-    return [
-      GuildRanking(
-        rank: 1,
-        id: '1',
-        name: 'Startup Founders',
-        category: 'Business',
-        membersCount: 142,
-        weeklyXp: 125000,
-        bannerUrl:
-            'https://images.unsplash.com/photo-1556761175-4b46a572b786?w=500',
-      ),
-      GuildRanking(
-        rank: 2,
-        id: '2',
-        name: 'Local Devs',
-        category: 'Technology',
-        membersCount: 89,
-        weeklyXp: 98000,
-        bannerUrl:
-            'https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500',
-      ),
-    ];
+    try {
+      final response = await _supabase
+          .from('communities')
+          .select()
+          .order('member_count', ascending: false)
+          .limit(20);
+
+      final list = response as List<dynamic>;
+      if (list.isNotEmpty) {
+        return list.asMap().entries.map((entry) {
+          final index = entry.key;
+          final json = entry.value as Map<String, dynamic>;
+          final memberCount =
+              (json['member_count'] ?? json['memberCount'] as num?)?.toInt() ?? 1;
+          final weeklyXp =
+              (json['weekly_xp'] as num?)?.toInt() ?? (memberCount * 125);
+          return GuildRanking(
+            rank: index + 1,
+            id: json['id']?.toString() ?? 'guild_$index',
+            name: json['name'] as String? ?? 'Guild',
+            category: json['category'] as String? ?? 'General',
+            membersCount: memberCount,
+            weeklyXp: weeklyXp,
+            bannerUrl: (json['banner_url'] ?? json['bannerUrl'] as String?) ??
+                'https://images.unsplash.com/photo-1556761175-4b46a572b786?w=500',
+          );
+        }).toList();
+      }
+    } catch (_) {
+      // Fallback if network is offline or table uninitialized
+    }
+    return [];
   }
 }
 

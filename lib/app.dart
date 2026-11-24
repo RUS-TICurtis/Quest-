@@ -5,6 +5,10 @@ import 'core/theme/app_theme.dart';
 
 import 'core/theme/theme_mode_provider.dart';
 
+/// Global root ScaffoldMessenger key for dispathing app-wide persistent snackbars
+final GlobalKey<ScaffoldMessengerState> rootScaffoldMessengerKey =
+    GlobalKey<ScaffoldMessengerState>(debugLabel: 'rootScaffoldMessenger');
+
 class QuestApp extends ConsumerWidget {
   const QuestApp({super.key});
 
@@ -14,6 +18,7 @@ class QuestApp extends ConsumerWidget {
     final themeMode = ref.watch(themeModeProvider);
     return MaterialApp.router(
       title: 'Quest',
+      scaffoldMessengerKey: rootScaffoldMessengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

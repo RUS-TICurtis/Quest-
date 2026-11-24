@@ -188,6 +188,19 @@ class StoriesNotifier extends AsyncNotifier<List<StoryItem>> {
   @override
   Future<List<StoryItem>> build() async {
     _repository = ref.watch(storiesRepositoryProvider);
+    final cached = _repository.getCachedStories();
+    if (cached.isNotEmpty) {
+      // Instant display + background refresh
+      Future.microtask(() async {
+        try {
+          final fresh = await _repository.getStories();
+          if (fresh.isNotEmpty) {
+            state = AsyncData(fresh);
+          }
+        } catch (_) {}
+      });
+      return cached;
+    }
     return _repository.getStories();
   }
 

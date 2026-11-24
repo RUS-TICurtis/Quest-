@@ -16,3 +16,11 @@
 ## 3. Design & Micro-Interaction Integrity
 - Adhere strictly to the design system in `lib/core/theme/app_colors.dart` and `DESIGN.md`.
 - Ensure tactile haptic feedback (`HapticFeedback`) and fluid spring animations accompany interactive actions.
+
+## 4. Modularization & Component Decomposition (Mandatory)
+- **Rule**: If a feature, sub-tree, or implementation can be reused anywhere in the future or represents a self-contained component, **create a dedicated file for it and import it**.
+- Avoid monolithic files and inlined private widgets (`_buildX`, `class _CustomWidget`).
+- Maintain compact file sizes (target under 250–300 lines per file).
+- Separate reusable widgets into `lib/features/<domain>/<feature>/presentation/widgets/` (feature-scoped) or `lib/core/widgets/` (cross-cutting/global).
+- Dedicated files for bottom sheets, dialogs, formatters, and utilities are strictly required.
+- Refer to `.agents/rules/modular-components.md` and `.agents/skills/modular-components/SKILL.md`.

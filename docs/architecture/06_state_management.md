@@ -1,4 +1,4 @@
-_Last Modified: 2026-09-18_
+_Last Modified: 2026-11-14_
 
 ## 6. State Management Architecture (Riverpod 3.x)
 
@@ -30,21 +30,25 @@ Every feature module contains a dedicated `data/` provider managing immutable st
 ## Implemented Modules (Phase 2 & 3 Refactoring)
 The following modules strictly adhere to this `AsyncNotifier`/`StateNotifier` + `Repository` pattern:
 - **Auth**: `AuthProvider` -> `AuthRepository`
-- **Chat**: `ChatProvider` -> `ChatRepository`
+- **Chat**: `ChatProvider` -> `ChatRepository` (supports 1:1 direct messages with canonical room ID resolution `getOrCreateRoomForUser`, chronologically ascending message sorting, 12-hour timestamps `11:35 AM`, dynamic day separators, message editing with `editMessage`, thread pinning with priority ordering, thread muting, mark unread, chat clearing and deletion, rich media upload via `MediaServiceGateway`, interactive poll creation, location/file attachments, zero-refresh real-time updates via `_notifyLocalChange()` and Supabase Postgres changes listeners, and full Telegram wallpaper styling)
 - **Radar**: `RadarProvider` -> `RadarRepository`
 - **Stage**: `StageProvider` -> `StageRepository`
+- **Feed**: `FeedController` -> `FeedRepository` (`toggleLike` with `keyLikedVideoIds` local storage set and Supabase `video_reactions` bidirectional synchronization, `incrementCommentCount`, `incrementShareCount`, dwell debouncing, expanded video prefetching)
+- **Stories**: `StoriesNotifier` -> `StoriesRepository` (Stale-While-Revalidate pattern with `getCachedStories()` for 0 ms local rendering + background Supabase sync; interactive reply sheet dispatching real in-app messages to story author via `ChatRepository`, quick emoji reactions, author profile deep-link, and owner story deletion)
 - **Communities**: `CommunitiesProvider` -> `CommunitiesRepository`
-- **Stories**: `StoriesProvider` -> `StoriesRepository`
 - **Leaderboard**: `LeaderboardProvider` -> `LeaderboardRepository`
+- **Creator Videos**: `creatorVideosProvider` (`CreatorVideosNotifier`) -> manages creator uploaded video portfolio, view/like/comment/share metrics aggregation, optimistic instant updates on publish via `addVideoLocally()`, title/description editing via `updateVideoMetadata()`, visibility management (public, followers, private) via `updateVideoVisibility()`, and deletion. Models provide `effectiveThumbnailUrl` falling back to Mux static thumbnails (`https://image.mux.com/${muxPlaybackId}/thumbnail.jpg`) to avoid broken `.mp4` image renders.
 - **Global Search**: `GlobalSearchNotifier` (`globalSearchProvider`) -> `GlobalSearchRepository` (`globalSearchRepositoryProvider`)
 
 Each model (e.g. `User`, `ChatMessage`, `StageState`, `UserSearchResult`, `GlobalSearchResults`) implements `fromJson` and `toJson` serialization for seamless Supabase interoperability.
 
 ---
-## Auth & Profile State (updated 2026-10-05)
-_Last Modified: 2026-10-05_
+## Auth & Profile State (updated 2026-11-13)
+_Last Modified: 2026-11-13_
 
 - `authProvider` (`AuthNotifier`) is the single source of truth. `AuthState.accessLevel` = `unauthenticated | guest | member`. The auth stream also delivers refresh/expiry/revocation (user -> null) to the router.
-- `AuthNotifier.continueWithGoogle(GoogleIntent)` returns `GoogleAuthOutcome`; sign-in never creates, sign-up never duplicates (native flow).
-- `userProvider` watches `authProvider`. Server is authoritative; the SharedPreferences snapshot is an offline fallback only and is cleared on sign-out. Guests receive a transient non-persisted profile. Writes are optimistic with rollback and throw (`UsernameTakenException`, `ProfileSaveException`).
+- `AuthNotifier.continueWithGoogle(GoogleIntent)` returns `GoogleAuthOutcome`; sign-in never creates, sign-up never duplicates (native flow). On Windows and desktop platforms, gracefully delegates to browser OAuth (`_client.auth.signInWithOAuth(OAuthProvider.google)`).
+- **Multi-Account Session Isolation**: On user sign-out or account switch (`lastKnownUserId != newUserId`), all user-scoped cached data across Hive (`chatRoomsBox`, `chatMessagesBox`, `storyBox`, `profileBox`, `feedVideoBox`) and `SharedPreferences` is purged via `LocalDatabaseService.clearUserSessionData()` and `LocalStorageService.clearProfile()`. In addition, `userProvider`, `chatProvider`, `storiesProvider`, `creatorVideosProvider`, and `feedControllerProvider` are invalidated.
+- `userProvider` watches `authProvider`. Uses Stale-While-Revalidate pattern: `build()` returns cached profile snapshot synchronously from SharedPreferences only when matching the active user ID (`cached['userId'] == userId`), preventing any cross-account data leakage. A background refresh silently synchronizes fresh state from Supabase. Guests receive a transient non-persisted profile. Writes are optimistic with rollback and throw (`UsernameTakenException`, `ProfileSaveException`).
+- **Stories Pipeline**: `StoriesNotifier` / `SupabaseStoriesRepository` merges both central `videos` (filtered by `video_type = 'story'`) and `stories` tables with profile joins. Supports instant playback for local captured stories (`_StoryLocalVideoPlayer`) and progressive MP4 streaming for remote Mux assets.
 - Temporary: locally earned XP/level is preserved when ahead of server (no server XP yet).

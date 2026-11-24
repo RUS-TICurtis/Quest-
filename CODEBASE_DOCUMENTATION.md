@@ -1,7 +1,7 @@
 # Quest Codebase Architecture & Technical Documentation
 > **Living Technical Specification & Architectural Reference**  
 > *Version: 1.0.0 | Status: Production Prototype | Ecosystem: Flutter Multiplatform (Android, iOS, Web, Windows, macOS, Linux)*
-> *Last Modified: 2026-10-19*
+> *Last Modified: 2026-11-14*
 
 ---
 
@@ -34,7 +34,8 @@ The codebase documentation is being actively transitioned to the new Platform Ar
 07. [Database](#) *(Planned)*
 08. [Design System](docs/architecture/04_design_system.md)
 09. [AI Systems](#) *(Planned)*
-10. [Deployment](docs/architecture/08_platform_notes.md) *(Refactoring from Platform Notes)*
+10. [Deployment & Platform Notes](docs/architecture/08_platform_notes.md)
+11. [Desktop (Windows) Build Architecture & Packaging Guide](docs/architecture/08_desktop_builds.md)
 12. [Quest Resource Engine](docs/architecture/12_resource_engine.md) — FastApi backend architecture.
 13. [Brand Strategy & Naming Architecture (QWST.RUN)](docs/architecture/13_brand_positioning_qwst_run.md) — Multi-tier brand architecture, options, alternatives, action language taxonomy, and onboarding progression.
 

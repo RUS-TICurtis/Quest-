@@ -4,11 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class DeviceContactsService {
   Future<bool> requestPermission() async {
-    final status = await FlutterContacts.permissions.request(PermissionType.read);
-    return status == PermissionStatus.granted || status == PermissionStatus.limited;
+    if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS)) {
+      return false;
+    }
+    try {
+      final status = await FlutterContacts.permissions.request(PermissionType.read);
+      return status == PermissionStatus.granted || status == PermissionStatus.limited;
+    } catch (e) {
+      debugPrint('Contacts permission request error: $e');
+      return false;
+    }
   }
 
   Future<List<Contact>> getContactsWithPhoneNumbers() async {
+    if (kIsWeb || (defaultTargetPlatform != TargetPlatform.android && defaultTargetPlatform != TargetPlatform.iOS)) {
+      return [];
+    }
     try {
       final isGranted = await requestPermission();
       if (!isGranted) return [];

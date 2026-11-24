@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:quest/shared/models/creator_video.dart';
 import 'package:quest/core/storage/local_database_service.dart';
+import 'package:quest/core/storage/local_storage_service.dart';
 import 'package:quest/core/storage/models/cached_feed_video.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,14 +10,16 @@ final feedRepositoryProvider = Provider(
   (ref) => FeedRepository(
     Supabase.instance.client,
     ref.read(localDatabaseProvider),
+    ref.read(localStorageServiceProvider),
   ),
 );
 
 class FeedRepository {
   final SupabaseClient _supabase;
   final LocalDatabaseService _localDb;
+  final LocalStorageService _localStorage;
 
-  FeedRepository(this._supabase, this._localDb);
+  FeedRepository(this._supabase, this._localDb, this._localStorage);
 
   Future<({List<CreatorVideo> videos, Map<String, dynamic>? nextCursor})>
   getFeed({
@@ -24,6 +27,24 @@ class FeedRepository {
     Map<String, dynamic>? cursor,
     int limit = 15,
   }) async {
+    // 1. Load active liked IDs for this device/user
+    final likedSet = _localStorage.getLikedVideoIds();
+    final currentUserId = _supabase.auth.currentUser?.id;
+
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      try {
+        final reactions = await _supabase
+            .from('video_reactions')
+            .select('video_id')
+            .eq('user_id', currentUserId);
+        for (final r in (reactions as List<dynamic>)) {
+          final vid = r['video_id']?.toString();
+          if (vid != null) likedSet.add(vid);
+        }
+        await _localStorage.setLikedVideoIds(likedSet);
+      } catch (_) {}
+    }
+
     try {
       // Load seen IDs from Hive Box for deduplication (capped at 200)
       final seenIds = _localDb.getSeenVideoIds();
@@ -52,6 +73,8 @@ class FeedRepository {
           v['creator_username'] = profile['username'];
           v['creator_avatar_url'] = profile['avatar_url'];
         }
+        final vidId = v['id']?.toString() ?? '';
+        v['is_liked'] = likedSet.contains(vidId);
         return CreatorVideo.fromJson(v);
       }).toList();
 
@@ -78,9 +101,11 @@ class FeedRepository {
             .limit(limit);
 
         if (dbVideos.isNotEmpty) {
-          final list = (dbVideos as List)
-              .map((v) => CreatorVideo.fromJson(v as Map<String, dynamic>))
-              .toList();
+          final list = (dbVideos as List).map((v) {
+            final vidId = v['id']?.toString() ?? '';
+            v['is_liked'] = likedSet.contains(vidId);
+            return CreatorVideo.fromJson(v as Map<String, dynamic>);
+          }).toList();
 
           // Cache to local database for offline resilience
           final toCache = (dbVideos as List)
@@ -116,6 +141,7 @@ class FeedRepository {
               durationSeconds: c.durationSeconds,
               creatorUsername: c.creatorUsername,
               creatorAvatarUrl: c.creatorAvatarUrl,
+              isLiked: likedSet.contains(c.videoId),
             );
           }).toList();
           return (videos: list, nextCursor: null);
@@ -140,36 +166,59 @@ class FeedRepository {
   /// `feed_rankings` is backed by `feed_videos` instead, the counter increment
   /// there will need a separate direct update. Investigate `feed_rankings`
   /// view definition if like counts don't reflect in the feed after refresh.
+  /// Optimistically increments like count in Isar and updates Supabase.
   Future<void> likeVideo(String videoId) async {
-    // Optimistic update in Isar cache
-    unawaited(_localDb.incrementLikeCount(videoId));
+    final currentUserId = _supabase.auth.currentUser?.id;
+    final likedSet = _localStorage.getLikedVideoIds();
+    final newLiked = !likedSet.contains(videoId);
+    await _localStorage.setVideoLiked(videoId, newLiked);
 
-    // Fire-and-forget to Edge Function (writes to 'videos' Phase 3 table)
-    try {
-      await _supabase.functions.invoke(
-        'interact-video',
-        body: {'video_id': videoId, 'action': 'like'},
-      );
-    } catch (e) {
-      debugPrint('[FeedRepository] likeVideo notice: $e');
+    // 1. Optimistic update in local database cache
+    if (newLiked) {
+      unawaited(_localDb.incrementLikeCount(videoId));
     }
 
-    // Direct write-back to 'feed_videos' table for immediate read-after-write consistency
-    // because get-feed edge function reads from feed_videos.
+    // 2. Direct database reaction toggle (if user is authenticated)
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      try {
+        if (newLiked) {
+          await _supabase.from('video_reactions').upsert({
+            'video_id': videoId,
+            'user_id': currentUserId,
+            'reaction_type': 'heart',
+          });
+        } else {
+          await _supabase
+              .from('video_reactions')
+              .delete()
+              .eq('video_id', videoId)
+              .eq('user_id', currentUserId);
+        }
+      } catch (dbErr) {
+        debugPrint('[FeedRepository] video_reactions direct write notice: $dbErr');
+      }
+    }
+
+    // 3. Try edge functions (like-video or interact-video)
     try {
-      // Call Supabase RPC to increment counter atomically if it exists,
-      // or we can just fetch and update.
-      await _supabase.rpc('increment_video_like', params: {'video_id': videoId});
+      await _supabase.functions.invoke(
+        'like-video',
+        body: {'video_id': videoId},
+      );
     } catch (_) {
-      // If RPC doesn't exist, we fallback to a simpler solution or ignore
-      // since interact-video might eventually sync to feed_videos via cron.
+      try {
+        await _supabase.functions.invoke(
+          'interact-video',
+          body: {'video_id': videoId, 'action': newLiked ? 'like' : 'unlike'},
+        );
+      } catch (e) {
+        debugPrint('[FeedRepository] likeVideo edge function notice: $e');
+      }
     }
   }
 
   /// Optimistically increments share count and fires interact-video.
   Future<void> shareVideo(String videoId) async {
-    // We don't have incrementShareCount in _localDb yet, but we could add it.
-    // For now, fire-and-forget to Edge Function
     try {
       await _supabase.functions.invoke(
         'interact-video',
@@ -178,14 +227,27 @@ class FeedRepository {
     } catch (e) {
       debugPrint('[FeedRepository] shareVideo notice: $e');
     }
-
-    try {
-      await _supabase.rpc('increment_video_share', params: {'video_id': videoId});
-    } catch (_) {}
   }
 
-  /// Increments comment count via interact-video.
+  /// Increments comment count and persists to video_comments table.
   Future<void> commentOnVideo(String videoId, String commentText) async {
+    final currentUserId = _supabase.auth.currentUser?.id;
+
+    // 1. Direct database insert to video_comments
+    if (currentUserId != null && currentUserId.isNotEmpty) {
+      try {
+        await _supabase.from('video_comments').insert({
+          'video_id': videoId,
+          'author_id': currentUserId,
+          'text': commentText,
+          'created_at': DateTime.now().toIso8601String(),
+        });
+      } catch (dbErr) {
+        debugPrint('[FeedRepository] Direct comment insert notice: $dbErr');
+      }
+    }
+
+    // 2. Edge function invocation
     try {
       await _supabase.functions.invoke(
         'interact-video',

@@ -224,10 +224,17 @@ class EventsNotifier extends AsyncNotifier<EventsState> {
     final currentState = state.value;
     if (currentState == null) return;
 
-    // Normally you'd send to backend here, but for this mock:
-    state = AsyncData(
-      currentState.copyWith(events: [newEvent, ...currentState.events]),
-    );
+    try {
+      final persistedEvent = await _repository.addEvent(newEvent);
+      state = AsyncData(
+        currentState.copyWith(events: [persistedEvent, ...currentState.events]),
+      );
+    } catch (_) {
+      // Optimistic local state fallback if offline or table unreachable
+      state = AsyncData(
+        currentState.copyWith(events: [newEvent, ...currentState.events]),
+      );
+    }
   }
 
   Event? getEventById(String eventId) {

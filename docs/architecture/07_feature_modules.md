@@ -1,4 +1,4 @@
-_Last Modified: 2026-11-04_
+_Last Modified: 2026-11-14_
 
 # 7. Feature Modules
 
@@ -7,21 +7,20 @@ _Last Modified: 2026-11-04_
 | Feature | Path | Domain | Status | Backend |
 |---|---|---|---|---|
 | **Auth & OAuth 2.1** | `lib/features/identity/auth/` | Identity | ✅ Complete | Supabase Auth + Google Native + OAuth 2.1 Server |
-| **Profile / XP** | `lib/features/identity/profile/` | Identity | ✅ Complete | `profiles`, `daily_quests`, `community_members`, `event_rsvps`, `award_xp` RPC |
-| **Leaderboard** | `lib/features/identity/leaderboard/` | Identity | ✅ Complete | `leaderboard` table & season rankings |
-| **Home (Mission Control)** | `lib/features/interaction/home/` | Interaction | ✅ Complete | XP Bar, Quests, Gamification Cockpit, Feed Spotlight |
+| **Profile / XP** | `lib/features/identity/profile/` | Identity | ✅ Complete | `profiles`, `daily_quests`, `community_members`, `event_rsvps`, `award_xp` RPC, `creatorVideosProvider` with inline metadata edit & visibility controls |
+| **Leaderboard** | `lib/features/identity/leaderboard/` | Identity | ✅ Complete | `leaderboard` & `communities` tables, weekly guild rankings |
+| **Home (Mission Control)** | `lib/features/interaction/home/` | Interaction | ✅ Complete | XP Bar, Quests, Gamification Cockpit, Stories Tray, Story Viewer Modal v2 |
 | **Video Feed** | `lib/features/interaction/feed/` | Interaction | ✅ Complete | Live `videos` table fallback, `FeedVideoPool`, Quest Share Sheet, Guest Intercepts |
 | **Explore & Global Search** | `lib/features/interaction/explore/` | Interaction | ✅ Complete | Multi-entity repository & Glassmorphic UI (purged all mocks) |
 | **Connect Hub (4 Pillars)** | `lib/features/interaction/connect/` | Interaction | ✅ Complete | Messages, Communities, Events, Radar unified tabs with deep linking |
-| **Create & Share Experience** | `lib/features/interaction/create/` | Interaction | ✅ Complete | Front/rear camera switch, torch, vlog timer, tap-to-focus, pinch-to-zoom, typed payload, quest linking, Mux/Cloudinary gateway |
-| **Notifications** | `lib/features/interaction/notifications/` | Interaction | ✅ Complete | `notifications` table, in-app alerts, interactive feed |
-| **Messaging / Chat** | `lib/features/interaction/messaging/` | Interaction | ✅ Complete | Supabase Realtime + Hive local outbox + purged all demo threads + baseline empty state |
+| **Create & Share Experience** | `lib/features/interaction/create/` | Interaction | ✅ Complete | Front/rear camera switch, torch, vlog timer, tap-to-focus, pinch-to-zoom, typed payload, Snapchat-style `MediaEditPreviewScreen` (caption banners, audio mute, emoji stickers), `ShareMediaThumbnailCard`, quest linking, Mux/Cloudinary gateway, zero-refresh creator video reflection |
+| **Notifications** | `lib/features/interaction/notifications/` | Interaction | ✅ Complete | `notifications` table, in-app alerts, interactive feed with dismiss & read toggles |
+| **Messaging / Chat** | `lib/features/interaction/messaging/` | Interaction | ✅ Complete | Supabase Realtime + Hive local outbox + Telegram wallpaper + edit messages + thread pin/mute/unread + media picker + poll creator + Cortex Gemini AI Guide + Telegram/WhatsApp New Message Hub |
 | **Stage (Audio Rooms)** | `lib/features/interaction/stage/` | Interaction | ✅ Complete | Agora RTC token Edge Function (`stage-token`), `StageAudioService` streaming gateway, volume-reactive speaking pulse, auto-reconnect, active stages carousel, member-gated `StartStageSheet` |
-| **Communities / Guilds** | `lib/features/society/communities/` | Society | ✅ Complete | `communities`, `community_members` (backend join/leave & XP wired, live stage discovery) |
-| **Events** | `lib/features/society/events/` | Society | ✅ Complete | `events`, `event_rsvps` (backend RSVP & XP wired, live stage launch action) |
+| **Communities / Guilds** | `lib/features/society/communities/` | Society | ✅ Complete | `communities`, `community_members`, `community_posts` (backend join/leave, posts & XP wired, live stage discovery) |
+| **Events** | `lib/features/society/events/` | Society | ✅ Complete | `events`, `event_rsvps`, Postgres creation & RSVP |
 | **Organization Portal** | `lib/features/society/organization/` | Society | 🟡 Scaffold | Host & guild management dashboards |
 | **Radar & Beacons** | `lib/features/world/radar/` | World | ✅ Complete | Live `profiles` HUD, spontaneous Beacon creation/joining (+50/+25 XP), pulsing markers, `beacons` schema & pg_cron auto-expiration |
-| **Commerce & Wallet** | `lib/features/economy/` | Economy | 🟡 Prototype | Models & state providers scaffolded |
 
 ## Module Structure (per feature)
 
@@ -44,7 +43,8 @@ lib/features/<feature>/
 | `userProvider` | `AsyncNotifier<UserState>` | `addXp()`, `toggleQuest()`, `updateName()`, `toggleRsvp()` |
 | `eventsProvider` | `AsyncNotifier<EventsState>` | `toggleRsvp()`, `addEvent()`, `setFilter()` |
 | `communitiesProvider` | `AsyncNotifier<CommunitiesState>` | `toggleJoin()`, `addCommunity()`, `setCategory()`, `setSearchQuery()` |
-| `chatProvider` | `StreamNotifier<ChatState> (Supabase Realtime)` | `sendMessage()`, `sendVoiceNote()`, `markThreadRead()`, `toggleReaction()`, `votePoll()`, `pinMessage()`, `deleteMessage()` |
+| `chatProvider` | `StreamNotifier<ChatState> (Supabase Realtime)` | `sendMessage()`, `editMessage()`, `togglePinThread()`, `toggleMuteThread()`, `markThreadRead()`, `markThreadUnread()`, `deleteThread()`, `clearHistory()` |
+| `creatorVideosProvider` | `AsyncNotifier<List<CreatorVideo>>` | `refresh()`, `addVideoLocally()`, `updateVideoMetadata()`, `updateVideoVisibility()`, `deleteVideo()` |
 | `stageProvider(id)` | `AsyncNotifier<StageState>` (family) | `toggleMic()`, `toggleHandRaise()`, `promoteToSpeaker()`, `sendReaction()` |
 | `radarProvider` | `AsyncNotifier<RadarState>` | `selectHub()`, `checkInToHub()`, `dropBeacon()`, `joinBeacon()` |
 | `leaderboardProvider` | `AsyncNotifier<LeaderboardState>` | `setTab()`, `setArchetype()` |
@@ -60,10 +60,16 @@ The messaging architecture is built as a **1:1 Telegram replica** powered by `v_
 - **Rich Message Types**: Supports `VTextBubble` (full markdown parsing, mentions, links), `VImageBubble`, `VVoiceBubble` (waveform scrubber), `VFileBubble`, and interactive `VPollBubble`.
 - **Interactive Capabilities**:
   - Swipe-to-reply with active quotation preview banner (`VReplyData`).
+  - Context menu actions: Reply, Copy, Edit own message (`editMessage`), Delete message.
+  - Media picker: gallery image and video selection via `ImagePicker` with upload progress through `MediaServiceGateway`.
+  - Interactive poll creator modal dialog with live question and multi-option setup.
   - Actor-aware emoji reaction pills (`VBubbleReaction`) with quick toggle.
   - In-chat search with real-time character-level substring highlighting (`searchQuery`).
+  - Header actions: Tap avatar/name to navigate to recipient's public profile (`/profile/:id`), overflow menu with Mute Notifications toggle, Clear History confirmation, and Delete Chat confirmation.
   - Category tabs on `MessagesScreen` (*All, Direct, Groups, Channels, Bots*), unread count pills, and floating action pencil button.
+  - Thread management: Pinned chats sorted sticky to top, muted chat badge indicators, mark as read/unread toggle, and destructive delete confirmation.
 - **Input System**: Features a port of Finishd's WhatsApp-style input field (`WhatsAppTextField`) with integrated attachment sheets rendered below the input box and a fully themed, persistent emoji picker (`AppEmojiPicker`).
+- **Android Architecture**: Stripped restricted dangerous SMS permissions (`SEND_SMS`, `READ_SMS`, `RECEIVE_SMS`, `READ_PHONE_STATE`) from `AndroidManifest.xml` to comply with Google Play Developer Policies. Quest operates entirely over native internet messaging backed by Supabase and Hive local cache.
 
 ## Media, Camera & Social OS Publishing Engine
 
@@ -80,9 +86,16 @@ The media capture, ingestion, and story distribution layer connects kinetic real
   - Retake / discard action returning cleanly to camera mode.
   - **Quest Proof Linking**: Creators can link active daily quests (`QuestItem`) to verify real-world participation and receive dynamic XP rewards upon publication (`+25 XP`).
   - Segmented destination pills (*Story 24h*, *Main Feed*, *Target Guild*).
+  - Optimistic profile synchronization: immediately inserts published items into `creatorVideosProvider` (`addVideoLocally`) and `storiesProvider` (`addStory`) for instant reflection on Profile and Manage Uploaded Videos screens without manual refresh.
 - **Downstream Sharing & Story Reactions**:
   - **Quest Share Sheet (`FeedScreen`)**: Tapping share triggers a custom bottom sheet with *Copy Link* (`https://qwst.run/experience/:id`), *Send in Chat*, and *Guild Post*.
-  - **Interactive Story Viewer (`StoryViewerModalV2`)**: Includes quick emoji reaction pills (`🔥`, `❤️`, `👏`, `🎯`), direct reply input, and view count pills for owned stories.
+  - **Interactive Story Viewer (`StoryViewerModalV2`)**: Includes quick emoji reaction pills (`🔥`, `❤️`, `👏`, `🎯`), direct message reply sheet sending real in-app messages to story author, tap author to view profile, and deletion confirmation for owned stories.
+- **Creator Video Management (`ManageVideosScreen`)**:
+  - Automatic thumbnail extraction with fallback to Mux static thumbnails (`https://image.mux.com/${muxPlaybackId}/thumbnail.jpg`) preventing `.mp4` URLs from breaking image rendering.
+  - Edit Details modal updating title and description via `updateVideoMetadata`.
+  - Visibility switcher sheet (Public, Followers Only, Private) updating video visibility via `updateVideoVisibility`.
+- **Web (`kIsWeb`) Compatibility**: Uses byte streams (`XFile.readAsBytes()`) to bypass `dart:io` restrictions on web.
+- **Multi-Cloud Gateways**: Mux direct video ingestion via signed URLs with Cloudinary automatic fallback.
 - **Web (`kIsWeb`) Compatibility**: Uses byte streams (`XFile.readAsBytes()`) to bypass `dart:io` restrictions on web.
 - **Multi-Cloud Gateways**: Mux direct video ingestion via signed URLs with Cloudinary automatic fallback.
 

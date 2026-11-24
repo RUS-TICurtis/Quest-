@@ -165,4 +165,13 @@ class LocalDatabaseService {
         .toList();
     await storyBox.deleteAll(expiredKeys);
   }
+
+  /// Wipes all user-session caches when signing out or switching accounts.
+  Future<void> clearUserSessionData() async {
+    await chatRoomsBox.clear();
+    await chatMessagesBox.clear();
+    await storyBox.clear();
+    await profileBox.clear();
+    await feedVideoBox.clear();
+  }
 }

@@ -1,0 +1,72 @@
+import 'dart:async';
+import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
+import 'chat_provider.dart';
+
+abstract class ChatRepository {
+  Stream<List<ChatThread>> getThreadsStream();
+  Future<void> sendMessage({
+    required String threadId,
+    required String text,
+    MessageType type = MessageType.text,
+    int voiceDurationSeconds = 0,
+    String? audioDuration,
+    List<double>? waveform,
+    String? linkTitle,
+    String? linkSubtitle,
+    String? linkTargetRoute,
+    ReplyData? replyTo,
+    String? mediaUrl,
+    String? fileName,
+    int? fileSize,
+    PollData? pollData,
+  });
+  Future<bool> sendSmsMessage({
+    required String threadId,
+    required String recipient,
+    required String recipientName,
+    required String text,
+  });
+  Future<String> getOrCreateRoomForUser(String otherUserId);
+  Future<String> createGroupChat({
+    required String name,
+    required List<String> memberUserIds,
+    String? avatarUrl,
+  });
+  Future<String> createChannel({
+    required String name,
+    required String handle,
+    String? description,
+    String? avatarUrl,
+  });
+  Future<void> sendVoiceNote(String threadId);
+  Future<void> markThreadRead(String threadId);
+  Future<void> markThreadUnread(String threadId);
+  Future<void> togglePinThread(String threadId);
+  Future<void> toggleMuteThread(String threadId);
+  Future<void> deleteThread(String threadId);
+  Future<void> clearHistory(String threadId);
+  Future<void> editMessage({
+    required String threadId,
+    required String messageId,
+    required String newText,
+  });
+  Future<void> createChatRoom(String otherUserId);
+  Future<void> toggleReaction({
+    required String threadId,
+    required String messageId,
+    required String emoji,
+  });
+  Future<void> votePoll({
+    required String threadId,
+    required String messageId,
+    required String optionId,
+  });
+  Future<void> pinMessage({
+    required String threadId,
+    required String messageId,
+  });
+  Future<void> deleteMessage({
+    required String threadId,
+    required String messageId,
+  });
+}

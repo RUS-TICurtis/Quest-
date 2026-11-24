@@ -1,4 +1,4 @@
-_Last Modified: 2026-10-09_
+_Last Modified: 2026-11-14_
 
 # 5. Navigation & Routing
 
@@ -10,7 +10,10 @@ GoRouter is initialized via `appRouterProvider` in `lib/core/router/app_router.d
 
 - **`refreshListenable` & Singleton Router**: A `_RouterNotifier extends ChangeNotifier` wraps Riverpod's `authProvider` and calls `notifyListeners()` on auth changes. `appRouterProvider` uses `ref.read` (never `ref.watch(authProvider)`), preventing GoRouter from being recreated and resetting back to `/` (splash) whenever auth state changes.
 - **Auth Guard**: The `redirect` function checks `authState.isAuthenticated` to enforce protected/unprotected routes.
-- **Shell Route**: `ShellRoute` wraps main app screens with `MainShell` (persistent bottom nav / navigation rail). On the Create tab (`/create`), the bottom navigation bar is suppressed dynamically to ensure an edge-to-edge camera viewfinder without navigation collisions.
+- **Shell Route**: `ShellRoute` wraps main app screens with `MainShell` (persistent bottom nav / navigation rail). On the Create tab (`/create`), the bottom navigation bar is suppressed dynamically to ensure an edge-to-edge camera viewfinder without navigation collisions. On mobile, `MainShell` wraps the bottom navigation bar in a `SafeArea` with system inset padding to prevent overlap with Android 3-button navigation bars.
+- **Chat Header Profile Deep-Linking & Routing Unification**: Tapping the user header (avatar, name, `@username`) in `ChatScreen` (`/connect/:id`) navigates directly to that member's public profile (`/profile/:id`, `MemberProfileScreen`). All discovery entry points across the app (Member Profile, Community Details, Event Details, World Radar) uniformly resolve to `/connect/:id`. In addition, backward-compatible redirects map legacy `/messages` -> `/connect` and `/messages/:id` -> `/connect/:id`.
+- **Full-Screen New Message & Contact Selection**: The start conversation FAB navigates full-screen to `/connect/new_message` (`NewMessageScreen`), replicating Telegram's clean information density with pill search, inset action card for New Group / New Channel (cleanly stripped of verbose descriptions), sorted contacts, and Quest brand color harmony.
+- **Group & Channel Creation Modals & Navigation**: `NewMessageScreen` triggers creation flows via `/connect/create_group` and `/connect/create_channel`, which are registered as explicit parent navigator routes before the wildcard `:id` handler to prevent route collision.
 
 ## Route Catalog
 
@@ -23,6 +26,13 @@ GoRouter is initialized via `appRouterProvider` in `lib/core/router/app_router.d
 | `/home` | `home` | `HomeScreen` | Yes (Shell) |
 | `/feed` | `feed` | `FeedScreen` | Yes (Shell) |
 | `/create` | `create` | `CreateScreen` | Yes (Shell, bottom nav bar suppressed) |
+| `/connect` | `connect` | `ConnectScreen` | Yes (Shell) |
+| `/connect/new_message` | `new_message` | `NewMessageScreen` | Yes (no Shell) |
+| `/connect/user_discovery` | `user_discovery` | `NewMessageScreen` | Yes (no Shell) |
+| `/connect/create_group` | `create_group` | `CreateGroupScreen` | Yes (no Shell) |
+| `/connect/create_channel` | `create_channel` | `CreateChannelScreen` | Yes (no Shell) |
+| `/connect/ai_coach` | `ai_coach` | `_AiCoachComingSoonScreen` | Yes (no Shell) |
+| `/connect/:id` | `chat` | `ChatScreen` | Yes (no Shell) |
 | `/communities` | `communities` | `CommunitiesScreen` | Yes (Shell) |
 | `/communities/:id` | `community_detail` | `CommunityDetailScreen` | Yes (Shell) |
 | `/events` | `events` | `EventsScreen` | Yes (Shell) |
@@ -30,6 +40,7 @@ GoRouter is initialized via `appRouterProvider` in `lib/core/router/app_router.d
 | `/messages` | `messages` | `MessagesScreen` | Yes (Shell) |
 | `/messages/:id` | `chat` | `ChatScreen` | Yes (Shell) |
 | `/profile` | `profile` | `ProfileScreen` | Yes (Shell) |
+| `/profile/videos` | `manage_videos` | `ManageVideosScreen` | Yes (no Shell) |
 | `/profile/:id` | `member_profile` | `MemberProfileScreen` | Yes (Shell) |
 | `/profile/edit` | `edit_profile` | `EditProfileScreen` | Yes (no Shell) |
 | `/oauth/consent` | `oauth_consent` | `OAuthConsentScreen` | Yes (no Shell, forwards to /login?redirect=...) |

@@ -6,43 +6,11 @@ import 'package:quest/core/storage/models/cached_story.dart';
 import 'stories_provider.dart';
 
 abstract class StoriesRepository {
+  List<StoryItem> getCachedStories();
   Future<List<StoryItem>> getStories();
   Future<StoryItem> addStory(StoryItem story);
   Future<void> deleteStory(String storyId);
   Future<void> markAsSeen(String storyId);
-}
-
-class MockStoriesRepository implements StoriesRepository {
-  final List<StoryItem> _stories = [];
-
-  @override
-  Future<List<StoryItem>> getStories() async {
-    await Future.delayed(const Duration(milliseconds: 150));
-    return List.from(_stories);
-  }
-
-  @override
-  Future<StoryItem> addStory(StoryItem story) async {
-    await Future.delayed(const Duration(milliseconds: 100));
-    _stories.removeWhere((s) => s.id == story.id);
-    _stories.insert(0, story);
-    return story;
-  }
-
-  @override
-  Future<void> deleteStory(String storyId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    _stories.removeWhere((s) => s.id == storyId);
-  }
-
-  @override
-  Future<void> markAsSeen(String storyId) async {
-    await Future.delayed(const Duration(milliseconds: 50));
-    final idx = _stories.indexWhere((s) => s.id == storyId);
-    if (idx != -1) {
-      _stories[idx] = _stories[idx].copyWith(isSeen: true);
-    }
-  }
 }
 
 class SupabaseStoriesRepository implements StoriesRepository {
@@ -52,10 +20,9 @@ class SupabaseStoriesRepository implements StoriesRepository {
   SupabaseStoriesRepository(this._client, this._localDb);
 
   @override
-  Future<List<StoryItem>> getStories() async {
-    // 1. Instant cache hit from Hive
+  List<StoryItem> getCachedStories() {
     final cached = _localDb.getValidStories();
-    final localStories = cached.map((c) => StoryItem(
+    return cached.map((c) => StoryItem(
       id: c.storyId,
       authorName: c.authorName,
       communityName: c.communityName ?? 'Community',
@@ -68,84 +35,144 @@ class SupabaseStoriesRepository implements StoriesRepository {
       muxPlaybackId: c.muxPlaybackId,
       isMe: _client.auth.currentUser?.id == c.userId,
     )).toList();
+  }
 
-    // 2. Background refresh
+  @override
+  Future<List<StoryItem>> getStories() async {
+    final localStories = getCachedStories();
+    final List<StoryItem> combined = [];
+    final currentUserId = _client.auth.currentUser?.id;
+
+    // 1. Fetch from 'videos' table (where video_type = 'story')
     try {
-      final data = await _client
+      final videosData = await _client
+          .from('videos')
+          .select('*, profiles(username, full_name, avatar_url)')
+          .eq('video_type', 'story')
+          .order('created_at', ascending: false);
+
+      for (var row in videosData) {
+        final profile = row['profiles'] as Map<String, dynamic>?;
+        final authorUsername = profile?['username'] ?? profile?['full_name'] ?? 'Explorer';
+        final authorAvatar = profile?['avatar_url'] as String?;
+        final videoCreatorId = row['user_id']?.toString();
+        final isOwner = currentUserId != null && videoCreatorId == currentUserId;
+
+        combined.add(StoryItem(
+          id: row['id'].toString(),
+          authorName: authorUsername.toString(),
+          caption: (row['description'] ?? row['title'] ?? '').toString(),
+          videoUrl: row['video_url'] as String?,
+          muxPlaybackId: row['mux_playback_id'] as String?,
+          authorAvatar: authorAvatar,
+          isMe: isOwner,
+          createdAt: row['created_at'] != null
+              ? DateTime.tryParse(row['created_at'].toString())
+              : null,
+          viewsCount: (row['view_count'] as num?)?.toInt() ?? 0,
+        ));
+      }
+    } catch (e) {
+      debugPrint('[SupabaseStoriesRepository] videos table query note: $e');
+    }
+
+    // 2. Fetch from 'stories' table
+    try {
+      final storiesData = await _client
           .from('stories')
           .select()
           .order('createdAt', ascending: false);
 
-      if (data.isNotEmpty) {
-        final now = DateTime.now();
-        final remote = data
-            .map((json) => StoryItem.fromJson(json))
-            .where(
-              (story) =>
-                  story.createdAt == null ||
-                  now.difference(story.createdAt!).inHours < 24,
-            )
-            .toList();
-        
-        final cachedStories = remote.map((s) => CachedStory(
-          storyId: s.id,
-          authorName: s.authorName,
-          communityName: s.communityName,
-          caption: s.caption,
-          authorAvatar: s.authorAvatar,
-          mediaUrl: s.content ?? s.videoUrl,
-          muxPlaybackId: s.muxPlaybackId,
-          userId: s.isMe ? _client.auth.currentUser?.id : null,
-          isSeen: s.isSeen,
-          createdAt: s.createdAt ?? DateTime.now(),
-          expiresAt: (s.createdAt ?? DateTime.now()).add(const Duration(hours: 24)),
-          cachedAt: DateTime.now(),
-        )).toList();
-        
-        await _localDb.cacheStories(cachedStories);
-        return remote;
+      for (var json in storiesData) {
+        final story = StoryItem.fromJson(json);
+        if (!combined.any((s) => s.id == story.id)) {
+          combined.add(story);
+        }
       }
     } catch (e) {
-      debugPrint('[SupabaseStoriesRepository] getStories notice: $e');
+      debugPrint('[SupabaseStoriesRepository] stories table query note: $e');
     }
+
+    if (combined.isNotEmpty) {
+      final now = DateTime.now();
+      final fresh = combined
+          .where(
+            (s) =>
+                s.createdAt == null ||
+                now.difference(s.createdAt!).inHours < 24,
+          )
+          .toList();
+
+      final cachedStories = fresh.map((s) => CachedStory(
+        storyId: s.id,
+        authorName: s.authorName,
+        communityName: s.communityName,
+        caption: s.caption,
+        authorAvatar: s.authorAvatar,
+        mediaUrl: s.content ?? s.videoUrl,
+        muxPlaybackId: s.muxPlaybackId,
+        userId: s.isMe ? currentUserId : null,
+        isSeen: s.isSeen,
+        createdAt: s.createdAt ?? DateTime.now(),
+        expiresAt: (s.createdAt ?? DateTime.now()).add(const Duration(hours: 24)),
+        cachedAt: DateTime.now(),
+      )).toList();
+
+      await _localDb.cacheStories(cachedStories);
+      return fresh;
+    }
+
     return localStories;
   }
 
   @override
   Future<StoryItem> addStory(StoryItem story) async {
+    final currentUserId = _client.auth.currentUser?.id;
+
+    // 1. Persist to central 'videos' table with video_type = 'story'
+    try {
+      final videoPayload = {
+        'video_type': 'story',
+        'video_url': story.videoUrl ?? story.content,
+        'mux_playback_id': story.muxPlaybackId,
+        'description': story.caption,
+        'title': story.caption.isNotEmpty ? story.caption : 'Story Update',
+        'user_id': currentUserId,
+        'created_at': (story.createdAt ?? DateTime.now()).toIso8601String(),
+      };
+      await _client.from('videos').insert(videoPayload);
+      debugPrint('[SupabaseStoriesRepository] Persisted story to videos table');
+    } catch (vErr) {
+      debugPrint('[SupabaseStoriesRepository] videos insert notice: $vErr');
+    }
+
+    // 2. Also insert into 'stories' table for backwards compatibility
     try {
       final payload = story.toSupabase();
-      if (_client.auth.currentUser != null) {
-        payload['user_id'] = _client.auth.currentUser!.id;
-      }
-      final res = await _client
-          .from('stories')
-          .insert(payload)
-          .select()
-          .single();
-      final created = StoryItem.fromJson(res);
-      
-      final cStory = CachedStory(
-        storyId: created.id,
-        authorName: created.authorName,
-        communityName: created.communityName,
-        caption: created.caption,
-        authorAvatar: created.authorAvatar,
-        mediaUrl: created.content ?? created.videoUrl,
-        muxPlaybackId: created.muxPlaybackId,
-        userId: _client.auth.currentUser?.id,
-        isSeen: created.isSeen,
-        createdAt: created.createdAt ?? DateTime.now(),
-        expiresAt: (created.createdAt ?? DateTime.now()).add(const Duration(hours: 24)),
-        cachedAt: DateTime.now(),
-      );
-      await _localDb.cacheStories([cStory]);
-
-      return created;
-    } catch (e) {
-      debugPrint('[SupabaseStoriesRepository] addStory fallback notice: $e');
-      return story;
+      await _client.from('stories').insert(payload);
+      debugPrint('[SupabaseStoriesRepository] Persisted story to stories table');
+    } catch (sErr) {
+      debugPrint('[SupabaseStoriesRepository] stories insert notice: $sErr');
     }
+
+    // 3. Cache locally
+    final cStory = CachedStory(
+      storyId: story.id,
+      authorName: story.authorName,
+      communityName: story.communityName,
+      caption: story.caption,
+      authorAvatar: story.authorAvatar,
+      mediaUrl: story.content ?? story.videoUrl,
+      muxPlaybackId: story.muxPlaybackId,
+      userId: currentUserId,
+      isSeen: story.isSeen,
+      createdAt: story.createdAt ?? DateTime.now(),
+      expiresAt: (story.createdAt ?? DateTime.now()).add(const Duration(hours: 24)),
+      cachedAt: DateTime.now(),
+    );
+    await _localDb.cacheStories([cStory]);
+
+    return story;
   }
 
   @override

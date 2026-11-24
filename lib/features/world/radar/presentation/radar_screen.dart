@@ -1,14 +1,17 @@
-import 'package:quest/core/theme/app_colors.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:quest/core/theme/quest_icons.dart';
+import 'package:quest/core/theme/app_colors.dart';
 import 'package:quest/features/identity/auth/data/auth_provider.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 import 'package:quest/features/world/radar/data/beacon_model.dart';
 import 'package:quest/features/world/radar/data/radar_provider.dart';
+import 'package:quest/features/world/radar/presentation/widgets/drop_beacon_sheet.dart';
+import 'package:quest/features/world/radar/presentation/widgets/radar_beacon_card.dart';
+import 'package:quest/features/world/radar/presentation/widgets/radar_check_in_bar.dart';
+import 'package:quest/features/world/radar/presentation/widgets/radar_member_card.dart';
 
 class RadarScreen extends ConsumerStatefulWidget {
   const RadarScreen({super.key});
@@ -417,11 +420,84 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
 
             // Bottom Selected Beacon Card, Member Card, or Check-In Action
             if (_selectedBeacon != null)
-              _buildSelectedBeaconCard(_selectedBeacon!, radarNotifier)
+              RadarBeaconCard(
+                beacon: _selectedBeacon!,
+                currentUserId: ref.read(authProvider).user?.id ?? '',
+                isMember:
+                    ref.read(authProvider).accessLevel == AccessLevel.member,
+                onClose: () {
+                  HapticFeedback.lightImpact();
+                  setState(() => _selectedBeacon = null);
+                },
+                onPromptSignIn: () => _promptSignIn('join meetups'),
+                onJoin: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final success =
+                      await radarNotifier.joinBeacon(_selectedBeacon!.id);
+                  if (success && mounted) {
+                    final currentUserId =
+                        ref.read(authProvider).user?.id ?? '';
+                    setState(() {
+                      _selectedBeacon = _selectedBeacon?.copyWith(
+                        attendeeIds: [
+                          ..._selectedBeacon!.attendeeIds,
+                          currentUserId,
+                        ],
+                      );
+                    });
+                    messenger.showSnackBar(
+                      const SnackBar(
+                        content: Text('🎉 Joined Beacon! +25 XP awarded.'),
+                        backgroundColor: AppColors.emerald,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
+                },
+              )
             else if (_selectedMember != null)
-              _buildSelectedMemberCard(_selectedMember!)
+              RadarMemberCard(
+                member: _selectedMember!,
+                onClose: () {
+                  HapticFeedback.lightImpact();
+                  setState(() => _selectedMember = null);
+                },
+              )
             else if (currentHub != null)
-              _buildCheckInBar(currentHub, isCheckedIn, radarNotifier),
+              RadarCheckInBar(
+                hub: currentHub,
+                isCheckedIn: isCheckedIn,
+                onToggleCheckIn: () {
+                  if (isCheckedIn) {
+                    HapticFeedback.mediumImpact();
+                    radarNotifier.checkInToHub(currentHub.id);
+                  } else {
+                    HapticFeedback.heavyImpact();
+                    final didCheckIn =
+                        radarNotifier.checkInToHub(currentHub.id);
+                    if (didCheckIn) {
+                      ref.read(userProvider.notifier).addXp(currentHub.xpBonus);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          backgroundColor: AppColors.card,
+                          content: Row(
+                            children: [
+                              const Icon(
+                                Icons.check_circle,
+                                color: AppColors.emerald,
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                'Checked in at ${currentHub.name}! +${currentHub.xpBonus} XP gained.',
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+                  }
+                },
+              ),
           ],
         ),
       ),
@@ -436,244 +512,20 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         ),
         onPressed: () {
           HapticFeedback.mediumImpact();
-          _showDropBeaconSheet(context, radarNotifier, currentHub);
+          DropBeaconSheet.show(
+            context: context,
+            notifier: radarNotifier,
+            currentHub: currentHub,
+            isMember:
+                ref.read(authProvider).accessLevel == AccessLevel.member,
+            onPromptSignIn: () => _promptSignIn('drop beacons'),
+          );
         },
       ),
     );
   }
 
-  Widget _buildSelectedBeaconCard(
-    BeaconModel beacon,
-    RadarNotifier notifier,
-  ) {
-    final currentUserId = ref.read(authProvider).user?.id ?? '';
-    final isJoined = beacon.isUserJoined(currentUserId);
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: AppColors.coral.withValues(alpha: 0.6),
-          width: 1.5,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.coral.withValues(alpha: 0.2),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppColors.coral.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.podcasts_rounded,
-                  color: AppColors.coral,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            beacon.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textPrimary,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.coral.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: AppColors.coral.withValues(alpha: 0.4),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.access_time_rounded,
-                                color: AppColors.coral,
-                                size: 12,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                beacon.timeRemainingFormatted,
-                                style: const TextStyle(
-                                  color: AppColors.coral,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Hosted by ${beacon.creatorName} • ${beacon.hubName}',
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.close,
-                  color: AppColors.textPrimary54,
-                  size: 20,
-                ),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  setState(() {
-                    _selectedBeacon = null;
-                  });
-                },
-              ),
-            ],
-          ),
-          if (beacon.description.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              beacon.description,
-              style: const TextStyle(
-                color: AppColors.textPrimary80,
-                fontSize: 13,
-                height: 1.35,
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              // Attendee avatars stack
-              if (beacon.attendeeAvatars.isNotEmpty)
-                Container(
-                  margin: const EdgeInsets.only(right: 8),
-                  height: 28,
-                  width: (beacon.attendeeAvatars.length * 18.0) + 14,
-                  child: Stack(
-                    children: List.generate(
-                      beacon.attendeeAvatars.length,
-                      (i) => Positioned(
-                        left: i * 18.0,
-                        child: CircleAvatar(
-                          radius: 13,
-                          backgroundColor: AppColors.surface,
-                          child: CircleAvatar(
-                            radius: 12,
-                            backgroundImage:
-                                NetworkImage(beacon.attendeeAvatars[i]),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              Text(
-                '${beacon.attendeeCount} ${beacon.attendeeCount == 1 ? 'person' : 'people'} joined',
-                style: const TextStyle(
-                  color: AppColors.textMuted,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const Spacer(),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      isJoined ? AppColors.emerald : AppColors.coral,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                ),
-                onPressed: isJoined
-                    ? null
-                    : () async {
-                        final authState = ref.read(authProvider);
-                        if (authState.accessLevel != AccessLevel.member) {
-                          _promptSignIn('join meetups');
-                          return;
-                        }
-                        HapticFeedback.heavyImpact();
-                        final success = await notifier.joinBeacon(beacon.id);
-                        if (success && mounted) {
-                          setState(() {
-                            _selectedBeacon = _selectedBeacon?.copyWith(
-                              attendeeIds: [
-                                ...beacon.attendeeIds,
-                                currentUserId,
-                              ],
-                            );
-                          });
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                '🎉 Joined Beacon! +25 XP awarded.',
-                              ),
-                              backgroundColor: AppColors.emerald,
-                              behavior: SnackBarBehavior.floating,
-                            ),
-                          );
-                        }
-                      },
-                icon: Icon(
-                  isJoined
-                      ? Icons.check_circle_outline
-                      : Icons.add_location_alt_outlined,
-                  size: 16,
-                ),
-                label: Text(
-                  isJoined ? 'Joined' : 'Join (+25 XP)',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 13,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   void _promptSignIn(String action) {
     showDialog(
@@ -706,550 +558,6 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               context.push('/login');
             },
             child: const Text('Sign In', style: TextStyle(color: Colors.white)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showDropBeaconSheet(
-    BuildContext context,
-    RadarNotifier notifier,
-    HubLocation? currentHub,
-  ) {
-    final authState = ref.read(authProvider);
-    if (authState.accessLevel != AccessLevel.member) {
-      _promptSignIn('drop beacons');
-      return;
-    }
-
-    final titleController = TextEditingController();
-    final descController = TextEditingController();
-    int selectedDurationMinutes = 120;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom,
-              ),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: const BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-                  border: Border(
-                    top: BorderSide(color: AppColors.coral, width: 2),
-                  ),
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.border,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: AppColors.coral.withValues(alpha: 0.15),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.podcasts_rounded,
-                            color: AppColors.coral,
-                            size: 24,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Ignite a Radar Beacon',
-                                style: TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                'Broadcast a spontaneous meetup at ${currentHub?.name ?? 'current hub'}',
-                                style: const TextStyle(
-                                  color: AppColors.textMuted,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: titleController,
-                      style: const TextStyle(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      decoration: InputDecoration(
-                        labelText: 'Meetup Title',
-                        labelStyle: const TextStyle(color: AppColors.textMuted),
-                        hintText: 'e.g. Coffee & Fellowship, Evening Prayer Walk',
-                        hintStyle: TextStyle(
-                          color: AppColors.textMuted.withValues(alpha: 0.6),
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.coral,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    TextField(
-                      controller: descController,
-                      maxLines: 2,
-                      style: const TextStyle(color: AppColors.textPrimary),
-                      decoration: InputDecoration(
-                        labelText: 'Details / Where to find you',
-                        labelStyle: const TextStyle(color: AppColors.textMuted),
-                        hintText: 'e.g. Sitting near the corner table with Bible open…',
-                        hintStyle: TextStyle(
-                          color: AppColors.textMuted.withValues(alpha: 0.6),
-                        ),
-                        filled: true,
-                        fillColor: AppColors.surface,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(color: AppColors.border),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          borderSide: const BorderSide(
-                            color: AppColors.coral,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Beacon Duration',
-                      style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [30, 60, 120, 240].map((mins) {
-                        final isSel = selectedDurationMinutes == mins;
-                        final label = mins < 60 ? '${mins}m' : '${mins ~/ 60}h';
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: ChoiceChip(
-                            label: Text(label),
-                            selected: isSel,
-                            selectedColor:
-                                AppColors.coral.withValues(alpha: 0.25),
-                            backgroundColor: AppColors.surface,
-                            side: BorderSide(
-                              color: isSel ? AppColors.coral : AppColors.border,
-                            ),
-                            labelStyle: TextStyle(
-                              color: isSel
-                                  ? AppColors.coral
-                                  : AppColors.textMuted,
-                              fontWeight: isSel
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                              fontSize: 12,
-                            ),
-                            onSelected: (selected) {
-                              if (selected) {
-                                HapticFeedback.selectionClick();
-                                setSheetState(() {
-                                  selectedDurationMinutes = mins;
-                                });
-                              }
-                            },
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.coral,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          elevation: 4,
-                        ),
-                        icon: const Icon(Icons.bolt, size: 20),
-                        label: const Text(
-                          'Ignite Beacon (+50 XP)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        onPressed: () async {
-                          final title = titleController.text.trim();
-                          if (title.isEmpty) {
-                            ScaffoldMessenger.of(sheetCtx).showSnackBar(
-                              const SnackBar(
-                                content: Text('Please provide a meetup title.'),
-                                backgroundColor: AppColors.crimson,
-                              ),
-                            );
-                            return;
-                          }
-                          HapticFeedback.heavyImpact();
-                          Navigator.pop(sheetCtx);
-
-                          final messenger = ScaffoldMessenger.of(context);
-                          final success = await notifier.dropBeacon(
-                            title: title,
-                            description: descController.text.trim(),
-                            hubId: currentHub?.id ?? 'hub_1',
-                            durationMinutes: selectedDurationMinutes,
-                          );
-
-                          if (success && mounted) {
-                            messenger.showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  '🔥 Beacon Ignited on Radar! +50 XP awarded.',
-                                ),
-                                backgroundColor: AppColors.emerald,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildSelectedMemberCard(RadarMember member) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.5)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.background.withValues(alpha: 0.3),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 24,
-                backgroundImage: NetworkImage(member.avatar),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text(
-                          member.name,
-                          style: TextStyle(
-                            color: AppColors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        SizedBox(width: 8),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                QuestIcons.forArchetype(member.archetype),
-                                size: 11,
-                                color: AppColors.gold,
-                              ),
-                              SizedBox(width: 4),
-                              Text(
-                                member.archetype,
-                                style: TextStyle(
-                                  color: AppColors.gold,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      '${member.distanceFeet} ft away • Checked in',
-                      style: TextStyle(
-                        color: AppColors.emerald,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                icon: Icon(
-                  Icons.close,
-                  color: AppColors.textPrimary54,
-                  size: 20,
-                ),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  setState(() {
-                    _selectedMember = null;
-                  });
-                },
-              ),
-            ],
-          ),
-          SizedBox(height: 10),
-          Container(
-            padding: EdgeInsets.all(10),
-            width: double.infinity,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              '“${member.status}”',
-              style: TextStyle(
-                color: AppColors.textPrimary70,
-                fontSize: 12,
-                fontStyle: FontStyle.italic,
-              ),
-            ),
-          ),
-          SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.questBlue,
-                    foregroundColor: AppColors.textPrimary,
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  icon: Icon(Icons.chat_bubble_outline, size: 16),
-                  label: Text(
-                    'Direct Chat',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    context.push('/messages/t1');
-                  },
-                ),
-              ),
-              SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.textPrimary,
-                    side: BorderSide(color: AppColors.border),
-                    padding: EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                  icon: Icon(Icons.person_outline, size: 16),
-                  label: Text('View Matrix', style: TextStyle(fontSize: 12)),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    context.push('/profile/${member.id}');
-                  },
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildCheckInBar(
-    HubLocation hub,
-    bool isCheckedIn,
-    RadarNotifier notifier,
-  ) {
-    return Container(
-      padding: EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    hub.address,
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                  ),
-                  SizedBox(height: 2),
-                  Row(
-                    children: [
-                      Icon(Icons.bolt, color: AppColors.gold, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        '+${hub.xpBonus} XP Verified Check-in Bonus',
-                        style: TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '${hub.activeMembersCount} here now',
-                  style: TextStyle(
-                    color: AppColors.textPrimary70,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            height: 48,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isCheckedIn
-                    ? AppColors.crimson.withValues(alpha: 0.2)
-                    : AppColors.emerald,
-                foregroundColor: isCheckedIn
-                    ? AppColors.crimson
-                    : AppColors.background,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  side: isCheckedIn
-                      ? BorderSide(color: AppColors.crimson)
-                      : BorderSide.none,
-                ),
-              ),
-              icon: Icon(isCheckedIn ? Icons.logout : Icons.verified, size: 20),
-              label: Text(
-                isCheckedIn
-                    ? 'Leave & Check Out'
-                    : 'Check In To Physical Venue',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-              ),
-              onPressed: () {
-                HapticFeedback.lightImpact();
-                if (isCheckedIn) {
-                  HapticFeedback.mediumImpact();
-                  notifier.checkInToHub(hub.id);
-                } else {
-                  HapticFeedback.heavyImpact();
-                  final didCheckIn = notifier.checkInToHub(hub.id);
-                  if (didCheckIn) {
-                    ref.read(userProvider.notifier).addXp(hub.xpBonus);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        backgroundColor: AppColors.card,
-                        content: Row(
-                          children: [
-                            Icon(Icons.check_circle, color: AppColors.emerald),
-                            SizedBox(width: 10),
-                            Text(
-                              'Checked in at ${hub.name}! +${hub.xpBonus} XP gained.',
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }
-                }
-              },
-            ),
           ),
         ],
       ),

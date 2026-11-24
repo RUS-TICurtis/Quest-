@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:quest/features/society/communities/data/community_post.dart';
 import 'package:quest/features/society/communities/data/communities_provider.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
 class CommunityPostCard extends StatelessWidget {
@@ -30,15 +31,10 @@ class CommunityPostCard extends StatelessWidget {
           // Author Header
           Row(
             children: [
-              CircleAvatar(
+              AppAvatar(
+                name: post.authorName,
+                avatarUrl: post.authorAvatar,
                 radius: 14,
-                backgroundColor: community.accentColor.withValues(alpha: 0.2),
-                backgroundImage: post.authorAvatar != null
-                    ? NetworkImage(post.authorAvatar!)
-                    : null,
-                child: post.authorAvatar == null
-                    ? Icon(Icons.person, size: 14, color: community.accentColor)
-                    : null,
               ),
               SizedBox(width: 8),
               Text(

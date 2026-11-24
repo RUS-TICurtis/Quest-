@@ -24,8 +24,8 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
   late TabController _tabController;
 
   final List<_ConnectTabItem> _tabs = const [
-    _ConnectTabItem(title: 'Messages', icon: Icons.chat_bubble_outline_rounded),
-    _ConnectTabItem(title: 'Communities', icon: Icons.groups_outlined),
+    _ConnectTabItem(title: 'Chats', icon: Icons.chat_bubble_outline_rounded),
+    _ConnectTabItem(title: 'Guilds', icon: Icons.groups_outlined),
     _ConnectTabItem(title: 'Events', icon: Icons.event_outlined),
     _ConnectTabItem(title: 'Radar', icon: Icons.radar_rounded),
   ];
@@ -58,12 +58,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
   int _resolveInitialIndex(String? tabName) {
     switch (tabName?.toLowerCase()) {
       case 'communities':
+      case 'guilds':
         return 1;
       case 'events':
         return 2;
       case 'radar':
         return 3;
       case 'messages':
+      case 'chats':
       default:
         return 0;
     }
@@ -113,7 +115,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                   ),
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    context.push('/connect/user_discovery');
+                    context.push('/connect/new_message');
                   },
                 ),
               ],
@@ -142,6 +144,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                 controller: _tabController,
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                 indicator: BoxDecoration(
                   color: context.colors.questBlue,
                   borderRadius: BorderRadius.circular(12),
@@ -149,11 +152,11 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                 labelColor: Colors.white,
                 unselectedLabelColor: context.colors.textMuted,
                 labelStyle: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                 ),
                 unselectedLabelStyle: const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w500,
                 ),
                 onTap: (_) => HapticFeedback.selectionClick(),
@@ -161,34 +164,38 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                   final tab = _tabs[i];
                   final hasUnread = i == 0 && unreadMessages > 0;
                   return Tab(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(tab.icon, size: 16),
-                        const SizedBox(width: 5),
-                        Text(tab.title),
-                        if (hasUnread) ...[
-                          const SizedBox(width: 4),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: context.colors.crimson,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              '$unreadMessages',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.bold,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(tab.icon, size: 14),
+                          const SizedBox(width: 3.5),
+                          Text(tab.title),
+                          if (hasUnread) ...[
+                            const SizedBox(width: 3),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4.5,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                color: context.colors.crimson,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '$unreadMessages',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   );
                 }),

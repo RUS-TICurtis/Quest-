@@ -17,12 +17,14 @@ class LocalStorageService {
   LocalStorageService(this._prefs);
 
   // ── Profile keys ─────────────────────────────────────────────────────────
+  static const String keyProfileUserId = 'profile_user_id';
   static const String keyProfileName = 'profile_name';
   static const String keyProfileAvatarUrl = 'profile_avatar_url';
   static const String keyProfileXp = 'profile_xp';
   static const String keyProfileLevel = 'profile_level';
   static const String keyProfileUsername = 'profile_username';
   static const String keyProfileBio = 'profile_bio';
+  static const String keyProfileOnboardingCompleted = 'profile_onboarding_completed';
 
   // ── Notification keys ────────────────────────────────────────────────────
   static const String keyNotifyDMs = 'notify_dms';
@@ -43,22 +45,98 @@ class LocalStorageService {
   static const String keySelectedTheme = 'selected_theme';
   static const String keySelectedAccent = 'selected_accent';
 
+  // ── Chat Interaction keys ────────────────────────────────────────────────
+  static const String keyPinnedThreadIds = 'pinned_chat_thread_ids';
+  static const String keyMutedThreadIds = 'muted_chat_thread_ids';
+  static const String keyMarkedUnreadThreadIds = 'marked_unread_chat_thread_ids';
+
+  Set<String> getPinnedThreadIds() {
+    final list = _prefs.getStringList(keyPinnedThreadIds) ?? [];
+    return list.toSet();
+  }
+
+  Future<void> setThreadPinned(String threadId, bool isPinned) async {
+    final set = getPinnedThreadIds();
+    if (isPinned) {
+      set.add(threadId);
+    } else {
+      set.remove(threadId);
+    }
+    await _prefs.setStringList(keyPinnedThreadIds, set.toList());
+  }
+
+  Set<String> getMutedThreadIds() {
+    final list = _prefs.getStringList(keyMutedThreadIds) ?? [];
+    return list.toSet();
+  }
+
+  Future<void> setThreadMuted(String threadId, bool isMuted) async {
+    final set = getMutedThreadIds();
+    if (isMuted) {
+      set.add(threadId);
+    } else {
+      set.remove(threadId);
+    }
+    await _prefs.setStringList(keyMutedThreadIds, set.toList());
+  }
+
+  Set<String> getMarkedUnreadThreadIds() {
+    final list = _prefs.getStringList(keyMarkedUnreadThreadIds) ?? [];
+    return list.toSet();
+  }
+
+  Future<void> setThreadUnread(String threadId, bool isUnread) async {
+    final set = getMarkedUnreadThreadIds();
+    if (isUnread) {
+      set.add(threadId);
+    } else {
+      set.remove(threadId);
+    }
+    await _prefs.setStringList(keyMarkedUnreadThreadIds, set.toList());
+  }
+
+  // ── Feed Interaction keys ────────────────────────────────────────────────
+  static const String keyLikedVideoIds = 'liked_feed_video_ids';
+
+  Set<String> getLikedVideoIds() {
+    final list = _prefs.getStringList(keyLikedVideoIds) ?? [];
+    return list.toSet();
+  }
+
+  Future<void> setLikedVideoIds(Set<String> ids) async {
+    await _prefs.setStringList(keyLikedVideoIds, ids.toList());
+  }
+
+  Future<void> setVideoLiked(String videoId, bool isLiked) async {
+    final set = getLikedVideoIds();
+    if (isLiked) {
+      set.add(videoId);
+    } else {
+      set.remove(videoId);
+    }
+    await _prefs.setStringList(keyLikedVideoIds, set.toList());
+  }
+
   // ── Profile methods ───────────────────────────────────────────────────────
 
   Future<void> saveProfile({
+    String? userId,
     required String name,
     required String avatarUrl,
     required int xp,
     required int level,
     String? username,
     String? bio,
+    bool onboardingCompleted = true,
   }) async {
+    if (userId != null) await _prefs.setString(keyProfileUserId, userId);
     await _prefs.setString(keyProfileName, name);
     await _prefs.setString(keyProfileAvatarUrl, avatarUrl);
     await _prefs.setInt(keyProfileXp, xp);
     await _prefs.setInt(keyProfileLevel, level);
     if (username != null) await _prefs.setString(keyProfileUsername, username);
     if (bio != null) await _prefs.setString(keyProfileBio, bio);
+    await _prefs.setBool(keyProfileOnboardingCompleted, onboardingCompleted);
   }
 
   Map<String, dynamic>? getProfile() {
@@ -66,23 +144,29 @@ class LocalStorageService {
     if (name == null) return null;
 
     return {
+      'userId': _prefs.getString(keyProfileUserId),
       'name': name,
       'avatarUrl': _prefs.getString(keyProfileAvatarUrl) ?? '',
       'xp': _prefs.getInt(keyProfileXp) ?? 0,
       'level': _prefs.getInt(keyProfileLevel) ?? 1,
       'username': _prefs.getString(keyProfileUsername),
       'bio': _prefs.getString(keyProfileBio),
+      'onboardingCompleted':
+          _prefs.getBool(keyProfileOnboardingCompleted) ?? true,
     };
   }
 
   Future<void> clearProfile() async {
     for (final k in [
+      keyProfileUserId,
       keyProfileName,
       keyProfileAvatarUrl,
       keyProfileXp,
       keyProfileLevel,
       keyProfileUsername,
       keyProfileBio,
+      keyProfileOnboardingCompleted,
+      keyLikedVideoIds,
     ]) {
       await _prefs.remove(k);
     }

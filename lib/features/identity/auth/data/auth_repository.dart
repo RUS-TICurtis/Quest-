@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/env/env.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -37,22 +38,37 @@ class SupabaseAuthRepository implements AuthRepository {
   @override
   Future<void> signOut() async {
     await _client.auth.signOut();
-    try {
-      // Clear the cached Google account so the chooser is shown next time.
-      await GoogleSignIn().signOut();
-    } catch (_) {
-      // Not signed in with Google on this device — nothing to clear.
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS)) {
+      try {
+        // Clear the cached Google account so the chooser is shown next time.
+        await GoogleSignIn().signOut();
+      } catch (_) {
+        // Not signed in with Google on this device — nothing to clear.
+      }
     }
   }
 
   @override
   Future<bool> hasCompletedProfile(String userId) async {
-    final row = await _client
-        .from('profiles')
-        .select('onboarding_completed')
-        .eq('id', userId)
-        .maybeSingle();
-    return row != null && row['onboarding_completed'] == true;
+    try {
+      final row = await _client
+          .from('profiles')
+          .select('onboarding_completed, username, archetypes, level')
+          .eq('id', userId)
+          .maybeSingle();
+      if (row == null) return false;
+      final isDone = row['onboarding_completed'] == true;
+      final hasUsername =
+          (row['username'] as String?)?.trim().isNotEmpty == true;
+      final rawArchetypes = row['archetypes'];
+      final hasArchetypes = rawArchetypes is List && rawArchetypes.isNotEmpty;
+      final hasLevel = ((row['level'] as num?)?.toInt() ?? 1) > 1;
+      return isDone || hasUsername || hasArchetypes || hasLevel;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -122,6 +138,13 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<AuthResponse?> signInWithGoogleNative() async {
+    if (kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux) {
+      await _client.auth.signInWithOAuth(OAuthProvider.google);
+      return null;
+    }
+
     final webClientId = Env.googleWebClientId;
     final iosClientId = Env.googleIosClientId;
 

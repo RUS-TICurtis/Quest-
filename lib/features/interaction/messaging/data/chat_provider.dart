@@ -36,6 +36,7 @@ class ChatMessage {
   final PollData? pollData;
   final bool isPinned;
   final String? senderName;
+  final bool isSms;
 
   ChatMessage({
     required this.id,
@@ -59,6 +60,7 @@ class ChatMessage {
     this.pollData,
     this.isPinned = false,
     this.senderName,
+    this.isSms = false,
   });
 
   String get message => text;
@@ -87,6 +89,7 @@ class ChatMessage {
     PollData? pollData,
     bool? isPinned,
     String? senderName,
+    bool? isSms,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -110,6 +113,7 @@ class ChatMessage {
       pollData: pollData ?? this.pollData,
       isPinned: isPinned ?? this.isPinned,
       senderName: senderName ?? this.senderName,
+      isSms: isSms ?? this.isSms,
     );
   }
 
@@ -136,6 +140,7 @@ class ChatMessage {
       fileSize: json['fileSize'] as int?,
       isPinned: json['isPinned'] as bool? ?? false,
       senderName: json['senderName'] as String?,
+      isSms: json['isSms'] as bool? ?? false,
     );
   }
 
@@ -157,6 +162,7 @@ class ChatMessage {
       'fileSize': fileSize,
       'isPinned': isPinned,
       'senderName': senderName,
+      'isSms': isSms,
     };
   }
 }
@@ -374,12 +380,88 @@ class ChatNotifier extends StreamNotifier<ChatState> {
     );
   }
 
+  Future<bool> sendSmsMessage({
+    required String threadId,
+    required String recipient,
+    required String recipientName,
+    required String text,
+  }) async {
+    return await _repository.sendSmsMessage(
+      threadId: threadId,
+      recipient: recipient,
+      recipientName: recipientName,
+      text: text,
+    );
+  }
+
+  Future<String> getOrCreateRoomForUser(String otherUserId) async {
+    return await _repository.getOrCreateRoomForUser(otherUserId);
+  }
+
+  Future<String> createGroupChat({
+    required String name,
+    required List<String> memberUserIds,
+    String? avatarUrl,
+  }) async {
+    return await _repository.createGroupChat(
+      name: name,
+      memberUserIds: memberUserIds,
+      avatarUrl: avatarUrl,
+    );
+  }
+
+  Future<String> createChannel({
+    required String name,
+    required String handle,
+    String? description,
+    String? avatarUrl,
+  }) async {
+    return await _repository.createChannel(
+      name: name,
+      handle: handle,
+      description: description,
+      avatarUrl: avatarUrl,
+    );
+  }
+
   Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5}) async {
     await _repository.sendVoiceNote(threadId);
   }
 
   Future<void> markThreadRead(String threadId) async {
     await _repository.markThreadRead(threadId);
+  }
+
+  Future<void> markThreadUnread(String threadId) async {
+    await _repository.markThreadUnread(threadId);
+  }
+
+  Future<void> togglePinThread(String threadId) async {
+    await _repository.togglePinThread(threadId);
+  }
+
+  Future<void> toggleMuteThread(String threadId) async {
+    await _repository.toggleMuteThread(threadId);
+  }
+
+  Future<void> deleteThread(String threadId) async {
+    await _repository.deleteThread(threadId);
+  }
+
+  Future<void> clearHistory(String threadId) async {
+    await _repository.clearHistory(threadId);
+  }
+
+  Future<void> editMessage({
+    required String threadId,
+    required String messageId,
+    required String newText,
+  }) async {
+    await _repository.editMessage(
+      threadId: threadId,
+      messageId: messageId,
+      newText: newText,
+    );
   }
 
   Future<void> toggleReaction({

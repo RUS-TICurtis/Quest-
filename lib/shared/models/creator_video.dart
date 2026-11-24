@@ -21,6 +21,7 @@ class CreatorVideo {
   // Creator Info
   final String? creatorUsername;
   final String? creatorAvatarUrl;
+  final String visibility;
 
   CreatorVideo({
     required this.id,
@@ -41,7 +42,21 @@ class CreatorVideo {
     this.muxStatus,
     this.creatorUsername,
     this.creatorAvatarUrl,
+    this.visibility = 'public',
   });
+
+  String get effectiveThumbnailUrl {
+    if (thumbnailUrl.isNotEmpty &&
+        !thumbnailUrl.toLowerCase().endsWith('.mp4') &&
+        !thumbnailUrl.toLowerCase().endsWith('.mov') &&
+        !thumbnailUrl.toLowerCase().endsWith('.webm')) {
+      return thumbnailUrl;
+    }
+    if (muxPlaybackId != null && muxPlaybackId!.isNotEmpty) {
+      return 'https://image.mux.com/$muxPlaybackId/thumbnail.jpg';
+    }
+    return thumbnailUrl;
+  }
 
   factory CreatorVideo.fromJson(Map<String, dynamic> json) {
     final profile = json['profiles'] as Map<String, dynamic>?;
@@ -68,6 +83,7 @@ class CreatorVideo {
           profile?['username'] as String?,
       creatorAvatarUrl: json['creator_avatar_url'] as String? ??
           profile?['avatar_url'] as String?,
+      visibility: json['visibility'] as String? ?? 'public',
     );
   }
 
@@ -90,6 +106,7 @@ class CreatorVideo {
     String? muxStatus,
     String? creatorUsername,
     String? creatorAvatarUrl,
+    String? visibility,
   }) {
     return CreatorVideo(
       id: id ?? this.id,
@@ -110,6 +127,7 @@ class CreatorVideo {
       muxStatus: muxStatus ?? this.muxStatus,
       creatorUsername: creatorUsername ?? this.creatorUsername,
       creatorAvatarUrl: creatorAvatarUrl ?? this.creatorAvatarUrl,
+      visibility: visibility ?? this.visibility,
     );
   }
 

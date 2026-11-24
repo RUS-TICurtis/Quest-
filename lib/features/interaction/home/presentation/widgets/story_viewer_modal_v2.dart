@@ -1,11 +1,17 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:story_view/story_view.dart' as sv;
 import 'package:story_view/story_view.dart' hide StoryItem;
+import 'package:video_player/video_player.dart';
 import 'package:quest/features/interaction/home/data/stories_provider.dart' as sp;
+import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 import 'package:quest/core/utils/time_utils.dart';
 import 'package:quest/shared/widgets/expandable_caption.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/shared/widgets/in_app_share_sheet.dart';
 
 class _UserStoryGroup {
   final String authorName;
@@ -116,17 +122,42 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
 
   List<sv.StoryItem> _buildStoryItems(_UserStoryGroup group, int groupIndex) {
     return group.stories.map((s) {
-      if ((s.muxPlaybackId != null && s.muxPlaybackId!.isNotEmpty) ||
-          (s.videoUrl != null && s.videoUrl!.isNotEmpty)) {
-        final url = s.muxPlaybackId != null && s.muxPlaybackId!.isNotEmpty
-            ? 'https://stream.mux.com/${s.muxPlaybackId!}.m3u8'
+      final rawMedia = s.videoUrl ?? s.content ?? '';
+      final hasPlaybackId = s.muxPlaybackId != null && s.muxPlaybackId!.isNotEmpty;
+      final isLocal = rawMedia.isNotEmpty &&
+          (!rawMedia.startsWith('http://') && !rawMedia.startsWith('https://'));
+
+      // 1. Video story (Mux, Remote URL, or Local Video file)
+      if (hasPlaybackId || (s.videoUrl != null && s.videoUrl!.isNotEmpty)) {
+        if (isLocal) {
+          return sv.StoryItem(
+            _StoryLocalVideoPlayer(
+              key: ValueKey(s.id),
+              filePath: rawMedia,
+              controller: _storyControllers[groupIndex],
+            ),
+            duration: const Duration(seconds: 15),
+          );
+        }
+
+        // For Mux streams, high.mp4 progressive video is faster and more reliable
+        final url = hasPlaybackId
+            ? 'https://stream.mux.com/${s.muxPlaybackId!}/high.mp4'
             : s.videoUrl!;
+
         return sv.StoryItem.pageVideo(
           url,
           controller: _storyControllers[groupIndex],
           key: ValueKey(s.id),
         );
       } else if (s.content != null && s.content!.isNotEmpty) {
+        if (isLocal) {
+          return sv.StoryItem.pageProviderImage(
+            FileImage(File(rawMedia)),
+            key: ValueKey(s.id),
+            imageFit: BoxFit.contain,
+          );
+        }
         return sv.StoryItem.pageImage(
           url: s.content!,
           controller: _storyControllers[groupIndex],
@@ -136,8 +167,8 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
       } else {
         return sv.StoryItem.text(
           title: s.caption.isNotEmpty ? s.caption : 'No content',
-          backgroundColor: (s.gradient != null && s.gradient!.isNotEmpty) 
-              ? s.gradient!.first 
+          backgroundColor: (s.gradient != null && s.gradient!.isNotEmpty)
+              ? s.gradient!.first
               : s.ringColor,
         );
       }
@@ -209,40 +240,72 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                   padding: const EdgeInsets.only(top: 30.0, left: 16, right: 16),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundImage: group.authorAvatar != null
-                            ? NetworkImage(group.authorAvatar!)
-                            : null,
-                        child: group.authorAvatar == null
-                            ? const Icon(Icons.person, size: 20)
-                            : null,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.pop(context);
+                          context.push('/profile/${group.authorName}');
+                        },
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              group.authorName,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                shadows: [Shadow(blurRadius: 4, color: Colors.black)],
-                              ),
+                            AppAvatar(
+                              name: group.authorName,
+                              avatarUrl: group.authorAvatar,
+                              radius: 18,
+                              border: Border.all(color: Colors.white, width: 1.5),
                             ),
-                            if (currentAppStory.createdAt != null)
-                              Text(
-                                TimeUtils.formatStoryTime(currentAppStory.createdAt!),
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                  shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                            const SizedBox(width: 10),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  group.authorName,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                                  ),
                                 ),
-                              ),
+                                if (currentAppStory.createdAt != null)
+                                  Text(
+                                    TimeUtils.formatStoryTime(currentAppStory.createdAt!),
+                                    style: const TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 12,
+                                      shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
+                      ),
+                      const Spacer(),
+                      if (currentAppStory.isMe)
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                          tooltip: 'Delete story',
+                          onPressed: () {
+                            HapticFeedback.heavyImpact();
+                            _confirmDeleteStory(context, currentAppStory.id);
+                          },
+                        ),
+                      IconButton(
+                        icon: const Icon(Icons.share_outlined, color: Colors.white),
+                        tooltip: 'Share story',
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          InAppShareSheet.show(
+                            context: context,
+                            title: '${group.authorName}\'s Story',
+                            subtitle: currentAppStory.caption,
+                            shareUrl: 'https://qwst.run/story/${currentAppStory.id}',
+                            authorName: group.authorName,
+                            authorAvatarUrl: group.authorAvatar,
+                          );
+                        },
                       ),
                       IconButton(
                         icon: const Icon(Icons.close, color: Colors.white),
@@ -322,15 +385,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                         child: GestureDetector(
                           onTap: () {
                             HapticFeedback.lightImpact();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  'Direct message reply to @${group.authorName} coming soon!',
-                                ),
-                                behavior: SnackBarBehavior.floating,
-                                duration: const Duration(seconds: 2),
-                              ),
-                            );
+                            _showStoryReplySheet(context, group, currentAppStory);
                           },
                           child: Container(
                             padding: const EdgeInsets.symmetric(
@@ -362,6 +417,10 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                           child: GestureDetector(
                             onTap: () {
                               HapticFeedback.lightImpact();
+                              ref.read(chatProvider.notifier).sendMessage(
+                                threadId: group.authorName,
+                                text: 'Reacted $emoji to story: "${currentAppStory.caption}"',
+                              );
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(
@@ -396,6 +455,201 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
             ],
           );
         },
+      ),
+    );
+  }
+
+  void _showStoryReplySheet(
+    BuildContext context,
+    _UserStoryGroup group,
+    sp.StoryItem story,
+  ) {
+    final textCtrl = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF17212B),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetCtx) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
+          left: 16,
+          right: 16,
+          top: 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                AppAvatar(
+                  name: group.authorName,
+                  avatarUrl: group.authorAvatar,
+                  radius: 14,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'Reply to ${group.authorName}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                  ),
+                ),
+                const Spacer(),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                  onPressed: () => Navigator.pop(sheetCtx),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: textCtrl,
+                    autofocus: true,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Type a message…',
+                      hintStyle: const TextStyle(color: Colors.white54),
+                      filled: true,
+                      fillColor: const Color(0xFF242F3D),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton(
+                  icon: const Icon(Icons.send_rounded, color: Color(0xFF2AABEE)),
+                  onPressed: () {
+                    final text = textCtrl.text.trim();
+                    if (text.isNotEmpty) {
+                      Navigator.pop(sheetCtx);
+                      Navigator.pop(context); // Close story viewer
+                      ref.read(chatProvider.notifier).sendMessage(
+                            threadId: group.authorName,
+                            text: 'Replying to story: "$text"',
+                          );
+                      context.push('/connect/${group.authorName}');
+                    }
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteStory(BuildContext context, String storyId) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF17212B),
+        title: const Text('Delete Story?', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'Are you sure you want to delete this story? It will be removed immediately.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              ref.read(sp.storiesProvider.notifier).deleteStory(storyId);
+              Navigator.pop(context);
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StoryLocalVideoPlayer extends StatefulWidget {
+  final String filePath;
+  final StoryController controller;
+
+  const _StoryLocalVideoPlayer({
+    super.key,
+    required this.filePath,
+    required this.controller,
+  });
+
+  @override
+  State<_StoryLocalVideoPlayer> createState() => _StoryLocalVideoPlayerState();
+}
+
+class _StoryLocalVideoPlayerState extends State<_StoryLocalVideoPlayer> {
+  VideoPlayerController? _videoController;
+  bool _isInitialized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _initPlayer();
+  }
+
+  Future<void> _initPlayer() async {
+    try {
+      final file = File(widget.filePath);
+      if (await file.exists()) {
+        _videoController = VideoPlayerController.file(file);
+        await _videoController!.initialize();
+        await _videoController!.play();
+        if (mounted) {
+          setState(() {
+            _isInitialized = true;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('[StoryViewer] Local video init error: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    _videoController?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isInitialized || _videoController == null) {
+      return Container(
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+        ),
+      );
+    }
+
+    return Container(
+      color: Colors.black,
+      child: Center(
+        child: AspectRatio(
+          aspectRatio: _videoController!.value.aspectRatio,
+          child: VideoPlayer(_videoController!),
+        ),
       ),
     );
   }

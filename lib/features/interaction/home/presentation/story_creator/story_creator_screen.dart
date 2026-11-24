@@ -56,13 +56,14 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     final newStory = StoryItem(
       id: 'story_${DateTime.now().millisecondsSinceEpoch}',
       authorName: user.name,
-      authorAvatar:
-          'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200',
+      authorAvatar: user.avatarUrl,
       createdAt: DateTime.now(),
       title: title,
       content: content,
+      gradient: _gradientPresets[_selectedGradientIndex],
       isSpoiler: _isSpoiler,
       isSeen: false,
+      isMe: true,
     );
 
     ref.read(storiesProvider.notifier).addStory(newStory);

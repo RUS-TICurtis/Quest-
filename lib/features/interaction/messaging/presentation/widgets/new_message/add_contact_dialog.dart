@@ -1,0 +1,116 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
+
+class AddContactDialog extends StatefulWidget {
+  const AddContactDialog({super.key});
+
+  static Future<void> show(BuildContext context) {
+    return showDialog(
+      context: context,
+      builder: (_) => const AddContactDialog(),
+    );
+  }
+
+  @override
+  State<AddContactDialog> createState() => _AddContactDialogState();
+}
+
+class _AddContactDialogState extends State<AddContactDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final raw = _controller.text.trim();
+    if (raw.isEmpty) return;
+
+    Navigator.pop(context);
+    HapticFeedback.lightImpact();
+
+    final cleanPhone = raw.replaceAll(RegExp(r'[^\d+]'), '');
+    if (cleanPhone.length >= 7) {
+      final encodedPhone = Uri.encodeComponent(cleanPhone);
+      context.push('/connect/sms_$cleanPhone?name=$encodedPhone&phone=$encodedPhone');
+    } else {
+      final handle = raw.startsWith('@') ? raw.substring(1) : raw;
+      context.push('/connect/$handle');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text(
+        'Start Conversation',
+        style: TextStyle(
+          color: colors.textPrimary,
+          fontWeight: FontWeight.bold,
+          fontSize: 17,
+        ),
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Enter a phone number or Quest username to initiate a conversation:',
+            style: TextStyle(color: colors.textMuted, fontSize: 13.5),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _controller,
+            style: TextStyle(color: colors.textPrimary, fontSize: 14.5),
+            cursorColor: colors.questBlue,
+            autofocus: true,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              hintText: 'e.g. +1234567890 or @handle',
+              hintStyle: TextStyle(color: colors.textMuted, fontSize: 13.5),
+              filled: true,
+              fillColor: colors.background,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.border),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.questBlue, width: 1.5),
+              ),
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Cancel', style: TextStyle(color: colors.textMuted)),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: colors.questBlue,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            elevation: 0,
+          ),
+          onPressed: _submit,
+          child: const Text('Message'),
+        ),
+      ],
+    );
+  }
+}

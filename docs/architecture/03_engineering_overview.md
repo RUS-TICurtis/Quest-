@@ -1,4 +1,4 @@
-_Last Modified: 2026-09-27_
+_Last Modified: 2026-11-14_
 
 # 03. Engineering Overview
 
@@ -51,7 +51,11 @@ Unlike traditional apps organized by isolated features, Quest is evolving toward
 - **Canonical Vocabulary:** Always adhere to the definitions in `canonical_vocabulary.md` to prevent semantic drift.
 - **Zero Warnings:** All changes must pass `flutter analyze` with zero warnings/errors.
 - **Design System:** Strict adherence to the `app_colors.dart` design system and `DESIGN.md`. Uses fluid spring animations and haptic feedback.
-- **Agent Skills:** Agent behavior is actively customized via the `.agents/skills` folder. The `frontend-design` and `document-changes` skills have been specifically tailored to enforce Flutter constraints, Quest design systems, and the living documentation standards above. 
+- **Agent Skills & Rules:** Agent behavior is actively customized via the `.agents/rules` and `.agents/skills` folders:
+  - `document-changes`: Enforces continuous documentation of all codebase changes into `docs/architecture/` and `docs/AGENT_CHANGES.md`.
+  - `frontend-design`: Tailored to enforce Flutter constraints, Quest design systems, and micro-interactions.
+  - `modular-components`: Enforces proactive modularization—extracting reusable widgets, modals, dialogs, formatters, and utilities into dedicated files to prevent monolithic screen files and reduce line counts.
+- **Modularization & Single Responsibility:** Dedicated files for reusable UI components and logic (screens aim for < 250–300 lines) are mandatory. 
 - **Custom Scripts:** A PowerShell script (`build_apk.ps1`) is used for generating APKs, appending random numeric identifiers, and cleaning up previous builds automatically.
 
 ## 6. What Needs to be Covered / Next Steps Discussion Points

@@ -62,7 +62,7 @@ class WhatsAppTextField extends StatefulWidget {
 
   const WhatsAppTextField({
     super.key,
-    this.hintText = 'Type a message',
+    this.hintText = 'Message',
     this.onSendTap,
     this.onSend,
     this.onAttachmentTap,

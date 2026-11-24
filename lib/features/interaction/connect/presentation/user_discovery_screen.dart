@@ -5,8 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/core/contacts/device_contacts_service.dart';
-import 'package:quest/core/sms/presentation/sms_compose_sheet.dart';
-import 'package:quest/core/sms/sms_service.dart';
 
 class UserDiscoveryScreen extends ConsumerStatefulWidget {
   const UserDiscoveryScreen({super.key});
@@ -29,15 +27,22 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
     _loadNetworkUsers();
-    // Prompt for SMS and contacts permissions
-    _requestAppPermissions();
   }
 
-  Future<void> _requestAppPermissions() async {
+  void _onTabChanged() {
+    if (_tabController.index == 1 && mounted) {
+      _requestContactsPermission();
+    }
+  }
+
+  Future<void> _requestContactsPermission() async {
     try {
-      await SmsService().requestPermissions();
       await ref.read(deviceContactsServiceProvider).requestPermission();
+      if (mounted) {
+        ref.invalidate(deviceContactsProvider);
+      }
     } catch (_) {}
   }
 
@@ -46,8 +51,8 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
     try {
       final res = await Supabase.instance.client
           .from('profiles')
-          .select('id, full_name, username, avatar_url, bio')
-          .order('full_name', ascending: true)
+          .select('id, name, username, avatar_url, bio')
+          .order('created_at', ascending: false)
           .limit(100);
 
       if (mounted) {
@@ -57,6 +62,7 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
         });
       }
     } catch (e) {
+      debugPrint('[UserDiscovery] Error loading profiles: $e');
       if (mounted) {
         setState(() => _isLoadingNetwork = false);
       }
@@ -65,6 +71,7 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     _searchController.dispose();
     super.dispose();
@@ -162,7 +169,7 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
     final query = _searchQuery.toLowerCase();
     final filtered = _networkUsers.where((u) {
       if (query.isEmpty) return true;
-      final name = (u['full_name'] as String? ?? '').toLowerCase();
+      final name = (u['name'] as String? ?? u['full_name'] as String? ?? '').toLowerCase();
       final username = (u['username'] as String? ?? '').toLowerCase();
       return name.contains(query) || username.contains(query);
     }).toList();
@@ -182,39 +189,44 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
           Divider(color: context.colors.border, height: 1, indent: 70),
       itemBuilder: (context, index) {
         final user = filtered[index];
-        final name = user['full_name'] as String? ?? 'Explorer';
+        final name = (user['name'] as String?) ?? (user['full_name'] as String?) ?? 'Explorer';
         final username = user['username'] as String?;
         final avatarUrl = user['avatar_url'] as String?;
 
-        return ListTile(
-          leading: CircleAvatar(
-            backgroundColor: context.colors.questBlue.withValues(alpha: 0.2),
-            backgroundImage:
-                avatarUrl != null ? NetworkImage(avatarUrl) : null,
-            child: avatarUrl == null
-                ? Text(
-                    name.isNotEmpty ? name[0].toUpperCase() : 'U',
-                    style: TextStyle(color: context.colors.questBlue),
-                  )
-                : null,
-          ),
-          title: Text(
-            name,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+        return Material(
+          color: Colors.transparent,
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: context.colors.questBlue.withValues(alpha: 0.2),
+              backgroundImage:
+                  avatarUrl != null ? NetworkImage(avatarUrl) : null,
+              child: avatarUrl == null
+                  ? Text(
+                      name.isNotEmpty ? name[0].toUpperCase() : 'U',
+                      style: TextStyle(color: context.colors.questBlue),
+                    )
+                  : null,
             ),
+            title: Text(
+              name,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            subtitle: Text(
+              username != null ? '@$username' : 'Member',
+              style: TextStyle(color: context.colors.textMuted),
+            ),
+            trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white30),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              final uid = user['id'] as String;
+              final encodedName = Uri.encodeComponent(name);
+              final encodedAvatar = avatarUrl != null ? Uri.encodeComponent(avatarUrl) : '';
+              context.push('/connect/$uid?name=$encodedName&avatar=$encodedAvatar');
+            },
           ),
-          subtitle: Text(
-            username != null ? '@$username' : 'Member',
-            style: TextStyle(color: context.colors.textMuted),
-          ),
-          trailing: const Icon(Icons.arrow_forward_ios, size: 14, color: Colors.white30),
-          onTap: () {
-            HapticFeedback.lightImpact();
-            final uid = user['id'] as String;
-            context.push('/connect/$uid');
-          },
         );
       },
     );
@@ -245,11 +257,23 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
       ),
       data: (contacts) {
         final query = _searchQuery.toLowerCase();
-        final filtered = contacts.where((c) {
+        final filtered = <dynamic>[];
+        for (final c in contacts) {
           final name = (c.displayName ?? '').toLowerCase();
-          final hasPhone = c.phones.any((p) => p.number.contains(query));
-          return query.isEmpty || name.contains(query) || hasPhone;
-        }).toList();
+          bool hasPhone = false;
+          try {
+            for (final p in c.phones) {
+              final numStr = p.number.toLowerCase();
+              if (numStr.contains(query)) {
+                hasPhone = true;
+                break;
+              }
+            }
+          } catch (_) {}
+          if (query.isEmpty || name.contains(query) || hasPhone) {
+            filtered.add(c);
+          }
+        }
 
         if (filtered.isEmpty) {
           return Center(
@@ -264,16 +288,9 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(
-                  icon: const Icon(Icons.sms_outlined),
-                  label: const Text('Direct SMS Compose'),
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => const SmsComposeSheet(),
-                    );
-                  },
+                  icon: const Icon(Icons.chat_bubble_outline_rounded),
+                  label: const Text('Direct SMS Conversation'),
+                  onPressed: _showDirectSmsDialog,
                 ),
               ],
             ),
@@ -287,45 +304,114 @@ class _UserDiscoveryScreenState extends ConsumerState<UserDiscoveryScreen>
           itemBuilder: (context, index) {
             final contact = filtered[index];
             final displayName = contact.displayName ?? 'Contact';
-            final phone = contact.phones.isNotEmpty
-                ? contact.phones.first.number
-                : 'No phone number';
+            String phone = 'No phone number';
+            try {
+              final phones = contact.phones;
+              if (phones != null && phones.isNotEmpty) {
+                phone = phones.first.number ?? 'No phone number';
+              }
+            } catch (_) {}
+            final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
 
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundColor: context.colors.card,
-                child: Text(
-                  displayName.isNotEmpty ? displayName[0].toUpperCase() : '#',
-                  style: const TextStyle(color: Colors.white),
+            void openContactChat() {
+              if (cleanPhone.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Contact has no valid phone number')),
+                );
+                return;
+              }
+              HapticFeedback.lightImpact();
+              final encodedName = Uri.encodeComponent(displayName);
+              final encodedPhone = Uri.encodeComponent(cleanPhone);
+              context.push(
+                '/connect/sms_$cleanPhone?phone=$encodedPhone&name=$encodedName',
+              );
+            }
+
+            return Material(
+              color: Colors.transparent,
+              child: ListTile(
+                onTap: openContactChat,
+                leading: CircleAvatar(
+                  backgroundColor: context.colors.card,
+                  child: Text(
+                    displayName.isNotEmpty ? displayName[0].toUpperCase() : '#',
+                    style: const TextStyle(color: Colors.white),
+                  ),
                 ),
-              ),
-              title: Text(
-                displayName,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
+                title: Text(
+                  displayName,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-              subtitle: Text(
-                phone,
-                style: TextStyle(color: context.colors.textMuted),
-              ),
-              trailing: IconButton(
-                icon: Icon(Icons.sms_outlined, color: context.colors.questBlue),
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  showModalBottomSheet(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (_) => SmsComposeSheet(
-                      initialRecipient: phone.replaceAll(RegExp(r'[^\d+]'), ''),
-                    ),
-                  );
-                },
+                subtitle: Text(
+                  phone,
+                  style: TextStyle(color: context.colors.textMuted),
+                ),
+                trailing: IconButton(
+                  icon: Icon(Icons.chat_bubble_outline_rounded, color: context.colors.questBlue),
+                  tooltip: 'Open SMS Chat',
+                  onPressed: openContactChat,
+                ),
               ),
             );
           },
+        );
+      },
+    );
+  }
+
+  void _showDirectSmsDialog() {
+    final phoneController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          backgroundColor: context.colors.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text(
+            'New SMS Conversation',
+            style: TextStyle(color: context.colors.textPrimary, fontWeight: FontWeight.bold),
+          ),
+          content: TextField(
+            controller: phoneController,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            style: TextStyle(color: context.colors.textPrimary),
+            decoration: InputDecoration(
+              hintText: 'Enter phone number (+1...)',
+              hintStyle: TextStyle(color: context.colors.textMuted),
+              prefixIcon: Icon(Icons.phone_outlined, color: context.colors.questBlue),
+              filled: true,
+              fillColor: context.colors.card,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Cancel', style: TextStyle(color: context.colors.textMuted)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: context.colors.questBlue,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: () {
+                final raw = phoneController.text.trim();
+                final clean = raw.replaceAll(RegExp(r'[^\d+]'), '');
+                if (clean.isNotEmpty) {
+                  Navigator.pop(ctx);
+                  final encPhone = Uri.encodeComponent(clean);
+                  context.push('/connect/sms_$clean?phone=$encPhone&name=$encPhone');
+                }
+              },
+              child: const Text('Open Chat'),
+            ),
+          ],
         );
       },
     );

@@ -122,11 +122,11 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        FittedBox(
-                          fit: BoxFit.cover,
-                          child: SizedBox(
-                            width: controller.value.size.width,
-                            height: controller.value.size.height,
+                        Center(
+                          child: AspectRatio(
+                            aspectRatio: controller.value.aspectRatio > 0
+                                ? controller.value.aspectRatio
+                                : 9 / 16,
                             child: VideoPlayer(controller),
                           ),
                         ),

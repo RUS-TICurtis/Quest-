@@ -24,6 +24,24 @@ class CreateSubmissionPayload {
   /// Human-readable title of the linked Quest.
   final String? linkedQuestTitle;
 
+  /// Capture aspect ratio (e.g., 0.8 for 4:5, 0.5625 for 9:16, 1.0 for 1:1, null for full)
+  final double? aspectRatio;
+
+  /// Human-readable aspect ratio label (e.g. '4:5', '9:16', '1:1', 'Full')
+  final String? aspectRatioLabel;
+
+  /// Optional text overlay or caption placed directly on the media in edit mode.
+  final String? overlayCaption;
+
+  /// Aesthetic color for the text overlay.
+  final Color? overlayColor;
+
+  /// Emojis or visual stickers placed on the media canvas.
+  final List<String> stickers;
+
+  /// Whether video audio has been muted by the creator.
+  final bool isMuted;
+
   const CreateSubmissionPayload({
     required this.mediaType,
     this.mediaPath,
@@ -31,6 +49,12 @@ class CreateSubmissionPayload {
     this.textBackgroundColor,
     this.linkedQuestId,
     this.linkedQuestTitle,
+    this.aspectRatio,
+    this.aspectRatioLabel,
+    this.overlayCaption,
+    this.overlayColor,
+    this.stickers = const [],
+    this.isMuted = false,
   });
 
   bool get isText => mediaType == CreateMediaType.text;
@@ -44,6 +68,12 @@ class CreateSubmissionPayload {
     Color? textBackgroundColor,
     String? linkedQuestId,
     String? linkedQuestTitle,
+    double? aspectRatio,
+    String? aspectRatioLabel,
+    String? overlayCaption,
+    Color? overlayColor,
+    List<String>? stickers,
+    bool? isMuted,
   }) {
     return CreateSubmissionPayload(
       mediaType: mediaType ?? this.mediaType,
@@ -52,6 +82,12 @@ class CreateSubmissionPayload {
       textBackgroundColor: textBackgroundColor ?? this.textBackgroundColor,
       linkedQuestId: linkedQuestId ?? this.linkedQuestId,
       linkedQuestTitle: linkedQuestTitle ?? this.linkedQuestTitle,
+      aspectRatio: aspectRatio ?? this.aspectRatio,
+      aspectRatioLabel: aspectRatioLabel ?? this.aspectRatioLabel,
+      overlayCaption: overlayCaption ?? this.overlayCaption,
+      overlayColor: overlayColor ?? this.overlayColor,
+      stickers: stickers ?? this.stickers,
+      isMuted: isMuted ?? this.isMuted,
     );
   }
 }

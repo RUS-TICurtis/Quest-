@@ -9,7 +9,11 @@ class MediaCompressor {
 
   /// Compresses an image based on its purpose
   static Future<File?> compressImage(File file, MediaPurpose purpose) async {
-    if (kIsWeb) return file;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return file;
+    }
     final targetPath =
         '${file.parent.path}/compressed_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
@@ -48,7 +52,11 @@ class MediaCompressor {
 
   /// Compresses a video based on its intended purpose.
   static Future<File?> compressVideo(File file, MediaPurpose purpose) async {
-    if (kIsWeb) return file;
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS)) {
+      return file;
+    }
     try {
       VVideoCompressionConfig config;
       switch (purpose) {

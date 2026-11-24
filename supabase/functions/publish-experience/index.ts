@@ -18,6 +18,13 @@ serve(async (req) => {
       userId = null;
     }
 
+    if (!userId) {
+      return new Response(JSON.stringify({ error: 'Authentication required to publish an experience.' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const body = await req.json();
     const mediaUrl = body.media_url;
     const muxPlaybackId = body.mux_playback_id;
@@ -29,15 +36,20 @@ serve(async (req) => {
 
     const insertPayloads = [];
 
+    const isVideoMedia = mediaUrl && /\.(mp4|mov|avi|webm|mkv)(\?.*)?$/i.test(mediaUrl);
+    const resolvedThumbnail = (body.thumbnail_url && body.thumbnail_url.length > 0)
+      ? body.thumbnail_url
+      : (muxPlaybackId ? `https://image.mux.com/${muxPlaybackId}/thumbnail.jpg` : (!isVideoMedia ? mediaUrl : ''));
+
     const baseVideo = {
       user_id: userId,
       video_url: muxPlaybackId ? `https://stream.mux.com/${muxPlaybackId}.m3u8` : mediaUrl,
-      thumbnail_url: mediaUrl ?? (muxPlaybackId ? `https://image.mux.com/${muxPlaybackId}/thumbnail.jpg` : ''),
+      thumbnail_url: resolvedThumbnail,
       mux_playback_id: muxPlaybackId,
       mux_asset_id: muxAssetId,
       title: caption.substring(0, 50) || 'New Experience',
       description: caption,
-      duration_seconds: 15,
+      duration_seconds: body.duration_seconds || 15,
       quest_id: questId || null,
     };
 

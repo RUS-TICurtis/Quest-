@@ -9,6 +9,12 @@ import 'package:image_picker/image_picker.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/interaction/create/data/models/create_submission_payload.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/camera_toolbar.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/camera_top_bar.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/camera_viewfinder.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/effects_picker_sheet.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/sound_picker_sheet.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/text_experience_canvas.dart';
 
 class CreateScreen extends ConsumerStatefulWidget {
   const CreateScreen({super.key});
@@ -19,8 +25,9 @@ class CreateScreen extends ConsumerStatefulWidget {
 
 class _CreateScreenState extends ConsumerState<CreateScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  int _selectedOptionIndex = 1; // 0 = Text, 1 = Photo, 2 = Vlog
-  final List<String> _options = ['Text', 'Photo', 'Vlog'];
+  // Modes: Post (Text/Story), Photo, Short (15s/60s), Video (Long)
+  int _selectedOptionIndex = 2; // Default to Short (like screenshot)
+  final List<String> _options = ['Post', 'Photo', 'Short', 'Video'];
 
   CameraController? _cameraController;
   List<CameraDescription>? _cameras;
@@ -32,10 +39,22 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   // Flash state
   FlashMode _flashMode = FlashMode.off;
 
-  // Video recording timer
+  // Video recording timer & limits
   Timer? _recordingTimer;
   int _recordingDurationSeconds = 0;
-  static const int _maxRecordingSeconds = 60;
+  int _maxRecordingSeconds = 15; // 15s or 60s (matches screenshot "15s")
+
+  // Countdown timer (Off = 0, 3s, 10s)
+  int _timerSeconds = 0;
+  int _countdownRemaining = 0;
+  bool _isCountingDown = false;
+  Timer? _countdownTimer;
+
+  // Sound selection
+  String? _selectedSoundTitle;
+
+  // Right toolbar expanded
+  bool _isToolbarExpanded = false;
 
   // Tap-to-focus & pinch-to-zoom state
   double _minZoom = 1.0;
@@ -47,6 +66,34 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   Timer? _focusTimer;
   bool _showZoomBadge = false;
   Timer? _zoomBadgeTimer;
+
+  // Filter preset preview selection (0, 1, 2, 3)
+  int _selectedFilterIndex = 0;
+
+  // Aspect Ratio selection: 4:5 (default), 9:16, 1:1, Full
+  int _selectedAspectRatioIndex = 0; // Default to 4:5 ratio as requested
+  static const List<({String label, double? ratio})> _aspectRatios = [
+    (label: '4:5', ratio: 4.0 / 5.0),
+    (label: '9:16', ratio: 9.0 / 16.0),
+    (label: '1:1', ratio: 1.0),
+    (label: 'Full', ratio: null),
+  ];
+
+  void _cycleAspectRatio() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedAspectRatioIndex =
+          (_selectedAspectRatioIndex + 1) % _aspectRatios.length;
+    });
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Aspect ratio: ${_aspectRatios[_selectedAspectRatioIndex].label}'),
+        duration: const Duration(milliseconds: 900),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   // Text mode state
   final TextEditingController _textController = TextEditingController();
@@ -109,7 +156,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       final targetIndex = (cameraIndex < _cameras!.length) ? cameraIndex : 0;
       _selectedCameraIndex = targetIndex;
 
-      // Dispose existing controller if reinitializing (e.g. on flip)
+      // Dispose existing controller if reinitializing
       await _cameraController?.dispose();
 
       CameraController controller;
@@ -122,7 +169,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
         await controller.initialize();
       } catch (firstErr) {
         debugPrint(
-          '[CreateScreen] Primary camera init notice ($firstErr), attempting low-overhead fallback…',
+          '[CreateScreen] Primary camera init notice ($firstErr), attempting medium preset fallback…',
         );
         controller = CameraController(
           _cameras![_selectedCameraIndex],
@@ -163,13 +210,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
             e.code == 'CameraAccessDeniedWithoutPrompt' ||
             e.code == 'CameraAccessRestricted') {
           _cameraErrorMessage =
-              'Camera access was denied. Please enable camera permissions in browser/device settings.';
+              'Camera access was denied. Please enable camera permissions in settings.';
         } else if (e.code == 'AudioAccessDenied') {
           _cameraErrorMessage =
               'Microphone access was denied. Please enable microphone permissions in settings.';
-        } else if (e.code == 'cameraAbort') {
-          _cameraErrorMessage =
-              'Camera access was interrupted or is currently in use by another tab/app. Tap "Try Again" or create a Text experience.';
         } else {
           _cameraErrorMessage = 'Camera error: ${e.description ?? e.code}';
         }
@@ -219,9 +263,79 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     }
   }
 
+  void _cycleZoomPreset() async {
+    if (!_isCameraInitialized || _cameraController == null) return;
+    HapticFeedback.selectionClick();
+
+    double nextZoom;
+    if (_currentZoom < 1.0) {
+      nextZoom = 1.0;
+    } else if (_currentZoom >= 1.0 && _currentZoom < 2.0 && _maxZoom >= 2.0) {
+      nextZoom = 2.0;
+    } else if (_minZoom <= 0.6 && _currentZoom >= 2.0) {
+      nextZoom = 0.5;
+    } else {
+      nextZoom = 1.0;
+    }
+
+    final target = nextZoom.clamp(_minZoom, _maxZoom);
+    setState(() {
+      _currentZoom = target;
+      _showZoomBadge = true;
+    });
+
+    try {
+      await _cameraController!.setZoomLevel(target);
+    } catch (_) {}
+
+    _zoomBadgeTimer?.cancel();
+    _zoomBadgeTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) setState(() => _showZoomBadge = false);
+    });
+  }
+
+  void _onViewfinderTap(TapDownDetails details, BoxConstraints constraints) {
+    if (_cameraController == null || !_isCameraInitialized) return;
+    final offset = details.localPosition;
+    final point = Offset(
+      (offset.dx / constraints.maxWidth).clamp(0.0, 1.0),
+      (offset.dy / constraints.maxHeight).clamp(0.0, 1.0),
+    );
+    _cameraController?.setFocusPoint(point);
+    _cameraController?.setExposurePoint(point);
+    setState(() {
+      _focusPoint = offset;
+      _showFocusReticle = true;
+    });
+    _focusTimer?.cancel();
+    _focusTimer = Timer(const Duration(seconds: 2), () {
+      if (mounted) setState(() => _showFocusReticle = false);
+    });
+  }
+
+  void _onScaleStart(ScaleStartDetails details) {
+    _baseScale = _currentZoom;
+  }
+
+  void _onScaleUpdate(ScaleUpdateDetails details) {
+    if (_cameraController == null || !_isCameraInitialized) return;
+    final newZoom = (_baseScale * details.scale).clamp(_minZoom, _maxZoom);
+    if (newZoom != _currentZoom) {
+      _currentZoom = newZoom;
+      _cameraController?.setZoomLevel(newZoom);
+      setState(() => _showZoomBadge = true);
+      _zoomBadgeTimer?.cancel();
+      _zoomBadgeTimer = Timer(const Duration(seconds: 1), () {
+        if (mounted) setState(() => _showZoomBadge = false);
+      });
+    }
+  }
+
   void _disposeCamera() {
     _recordingTimer?.cancel();
     _recordingTimer = null;
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
     _focusTimer?.cancel();
     _focusTimer = null;
     _zoomBadgeTimer?.cancel();
@@ -234,10 +348,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _recordingTimer?.cancel();
-    _focusTimer?.cancel();
-    _zoomBadgeTimer?.cancel();
-    _cameraController?.dispose();
+    _disposeCamera();
     _textController.dispose();
     super.dispose();
   }
@@ -257,9 +368,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       final payload = CreateSubmissionPayload(
         mediaType: isVideo ? CreateMediaType.video : CreateMediaType.image,
         mediaPath: file.path,
+        aspectRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
+        aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
       );
 
-      await context.push('/share-experience', extra: payload);
+      await context.push('/edit-media', extra: payload);
       if (mounted && _selectedOptionIndex != 0) {
         _initCameraWithIndex(_selectedCameraIndex);
       }
@@ -269,16 +382,97 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   void _onOptionSelected(int index) {
     HapticFeedback.selectionClick();
     if (index == 0) {
-      // Text mode
+      // Post (Text) mode
       _disposeCamera();
     } else {
-      // Photo or Vlog mode
+      // Camera based modes
       if (!_isCameraInitialized) {
         _initCameraWithIndex(_selectedCameraIndex);
       }
     }
     setState(() {
       _selectedOptionIndex = index;
+      if (index == 2) {
+        _maxRecordingSeconds = 15;
+      } else if (index == 3) {
+        _maxRecordingSeconds = 60;
+      }
+    });
+  }
+
+  void _toggleDuration() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _maxRecordingSeconds = _maxRecordingSeconds == 15 ? 60 : 15;
+    });
+  }
+
+  void _cycleTimer() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_timerSeconds == 0) {
+        _timerSeconds = 3;
+      } else if (_timerSeconds == 3) {
+        _timerSeconds = 10;
+      } else {
+        _timerSeconds = 0;
+      }
+    });
+  }
+
+  void _handleShutterTap() {
+    if (_selectedOptionIndex == 0) {
+      _submitTextExperience();
+      return;
+    }
+
+    if (_isRecording) {
+      _stopVideoRecording();
+      return;
+    }
+
+    if (_timerSeconds > 0) {
+      _startCountdown(() {
+        if (_selectedOptionIndex == 1) {
+          _takePicture();
+        } else {
+          _startVideoRecording();
+        }
+      });
+    } else {
+      if (_selectedOptionIndex == 1) {
+        _takePicture();
+      } else {
+        _startVideoRecording();
+      }
+    }
+  }
+
+  void _startCountdown(VoidCallback onComplete) {
+    setState(() {
+      _isCountingDown = true;
+      _countdownRemaining = _timerSeconds;
+    });
+    HapticFeedback.heavyImpact();
+
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      setState(() {
+        _countdownRemaining--;
+      });
+      HapticFeedback.mediumImpact();
+
+      if (_countdownRemaining <= 0) {
+        timer.cancel();
+        setState(() {
+          _isCountingDown = false;
+        });
+        onComplete();
+      }
     });
   }
 
@@ -331,9 +525,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       final payload = CreateSubmissionPayload(
         mediaType: CreateMediaType.video,
         mediaPath: file.path,
+        aspectRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
+        aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
       );
 
-      await context.push('/share-experience', extra: payload);
+      await context.push('/edit-media', extra: payload);
       if (mounted && _selectedOptionIndex != 0) {
         _initCameraWithIndex(_selectedCameraIndex);
       }
@@ -346,10 +542,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
 
   Future<void> _takePicture() async {
     if (!_isCameraInitialized || _cameraController == null) {
-      _showError(
-        _cameraErrorMessage ??
-            'Camera is not ready. Try switching to text or picking from gallery.',
-      );
+      _showError(_cameraErrorMessage ?? 'Camera is not ready.');
       return;
     }
     HapticFeedback.heavyImpact();
@@ -361,9 +554,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       final payload = CreateSubmissionPayload(
         mediaType: CreateMediaType.image,
         mediaPath: file.path,
+        aspectRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
+        aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
       );
 
-      await context.push('/share-experience', extra: payload);
+      await context.push('/edit-media', extra: payload);
       if (mounted && _selectedOptionIndex != 0) {
         _initCameraWithIndex(_selectedCameraIndex);
       }
@@ -385,6 +580,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       mediaType: CreateMediaType.text,
       textContent: text,
       textBackgroundColor: _textGradients[_selectedGradientIndex].first,
+      aspectRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
+      aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
     );
 
     context.push('/share-experience', extra: payload);
@@ -402,343 +599,382 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      context.go('/home');
+      context.go('/feed');
     }
+  }
+
+  void _showSoundPickerSheet() {
+    SoundPickerSheet.show(
+      context: context,
+      selectedSoundTitle: _selectedSoundTitle,
+      onSelectSound: (val) => setState(() => _selectedSoundTitle = val),
+    );
+  }
+
+  void _showEffectsSheet() {
+    EffectsPickerSheet.show(
+      context: context,
+      selectedFilterIndex: _selectedFilterIndex,
+      onSelectFilter: (val) => setState(() => _selectedFilterIndex = val),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isTextMode = _selectedOptionIndex == 0;
-    final isVlogMode = _selectedOptionIndex == 2;
+    final isVlogMode = _selectedOptionIndex == 2 || _selectedOptionIndex == 3;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
         children: [
-          // 1. Viewfinder or Text Canvas
+          // 1. Edge-to-Edge Viewfinder or Text Canvas
           Positioned.fill(
             child: isTextMode ? _buildTextMode() : _buildCameraMode(),
           ),
 
-          // 2. Top Controls Overlay
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Close / Dismiss button
-                    IconButton(
-                      icon: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.45),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            width: 1,
+          // 2. Large Countdown Overlay in Viewfinder Center
+          if (_isCountingDown)
+            Center(
+              child: TweenAnimationBuilder<double>(
+                key: ValueKey(_countdownRemaining),
+                tween: Tween(begin: 1.5, end: 1.0),
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutBack,
+                builder: (context, scale, child) {
+                  return Transform.scale(
+                    scale: scale,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.gold, width: 2),
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$_countdownRemaining',
+                          style: const TextStyle(
+                            color: AppColors.gold,
+                            fontSize: 54,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                        child: const Icon(
-                          Icons.close,
-                          color: Colors.white,
-                          size: 20,
-                        ),
                       ),
-                      onPressed: _handleDismiss,
                     ),
-
-                    // Active Recording Badge in Vlog mode
-                    if (_isRecording)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.red.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.red.withValues(alpha: 0.4),
-                              blurRadius: 10,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'REC ${_formatDuration(_recordingDurationSeconds)} / 01:00',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                letterSpacing: 0.4,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Right Camera Actions (Flash & Camera Switch)
-                    if (!isTextMode && _isCameraInitialized)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          // Flash Toggle
-                          IconButton(
-                            icon: Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.45),
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Icon(
-                                _flashMode == FlashMode.torch
-                                    ? Icons.flash_on
-                                    : _flashMode == FlashMode.auto
-                                    ? Icons.flash_auto
-                                    : Icons.flash_off,
-                                color: _flashMode != FlashMode.off
-                                    ? AppColors.gold
-                                    : Colors.white,
-                                size: 20,
-                              ),
-                            ),
-                            onPressed: _toggleFlash,
-                          ),
-                          const SizedBox(width: 4),
-
-                          // Camera Flip
-                          if (_cameras != null && _cameras!.length > 1)
-                            IconButton(
-                              icon: Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.45),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    width: 1,
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.flip_camera_ios,
-                                  color: Colors.white,
-                                  size: 20,
-                                ),
-                              ),
-                              onPressed: _switchCamera,
-                            ),
-                        ],
-                      )
-                    else if (isTextMode)
-                      const SizedBox(width: 48), // Balancing spacer
-                  ],
-                ),
+                  );
+                },
               ),
             ),
+
+          // 3. Top Navigation Bar
+          CameraTopBar(
+            onDismiss: _handleDismiss,
+            isRecording: _isRecording,
+            recordingText:
+                'REC ${_formatDuration(_recordingDurationSeconds)} / 00:$_maxRecordingSeconds',
+            selectedSoundTitle: _selectedSoundTitle,
+            onShowSoundPicker: _showSoundPickerSheet,
+            onShowEffects: _showEffectsSheet,
           ),
 
-          // 3. Bottom Controls (Mode Carousel + Shutter + Gallery)
+          // 4. Right Side Vertical Floating Toolbar
+          if (!isTextMode && _isCameraInitialized && !_isRecording)
+            Positioned(
+              right: 14,
+              top: 100,
+              child: CameraToolbar(
+                onSwitchCamera: _switchCamera,
+                timerSeconds: _timerSeconds,
+                onCycleTimer: _cycleTimer,
+                maxRecordingSeconds: _maxRecordingSeconds,
+                onToggleDuration: _toggleDuration,
+                onShowEffects: _showEffectsSheet,
+                aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
+                isAspectRatioDefault: _aspectRatios[_selectedAspectRatioIndex].label == "4:5",
+                onCycleAspectRatio: _cycleAspectRatio,
+                currentZoom: _currentZoom,
+                onCycleZoom: _cycleZoomPreset,
+                onPortraitRetouch: () {
+                  HapticFeedback.lightImpact();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text("Portrait enhancement enabled"),
+                      duration: Duration(milliseconds: 1200),
+                    ),
+                  );
+                },
+                isToolbarExpanded: _isToolbarExpanded,
+                onToggleToolbarExpanded: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _isToolbarExpanded = !_isToolbarExpanded);
+                },
+                flashMode: _flashMode,
+                onToggleFlash: _toggleFlash,
+              ),
+            ),
+
+          // 5. Bottom Controls Area (Shutter Row + Mode Selector Tabs)
           Positioned(
             left: 0,
             right: 0,
-            bottom: 34,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Mode Selector Bar
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      width: 1,
+            bottom: 24,
+            child: Builder(
+              builder: (context) {
+                // Determine differentiated shutter color by capture mode
+                final Color shutterColor;
+                if (_isRecording) {
+                  shutterColor = AppColors.crimson;
+                } else if (_selectedOptionIndex == 1) {
+                  // Photo: Crisp Pure White
+                  shutterColor = Colors.white;
+                } else if (_selectedOptionIndex == 2) {
+                  // Short: Vibrant Sunset Coral
+                  shutterColor = const Color(0xFFFF5E3A);
+                } else if (_selectedOptionIndex == 3) {
+                  // Video: Deep Crimson
+                  shutterColor = const Color(0xFFEF4444);
+                } else {
+                  // Post (Text): Quest Blue
+                  shutterColor = context.colors.questBlue;
+                }
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // Strictly Centered Shutter Row: [Gallery 72px] --- [Shutter Button Expanded] --- [Flip/Balance 72px]
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Row(
+                        children: [
+                          // Left Column (72px fixed width for exact symmetry)
+                          Container(
+                            width: 72,
+                            alignment: Alignment.centerLeft,
+                            child: !isTextMode
+                                ? GestureDetector(
+                                    onTap: _pickFromGallery,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.5),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: Colors.white.withValues(alpha: 0.6),
+                                              width: 1.5,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.photo_library_outlined,
+                                            color: Colors.white,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        const Text(
+                                          'Add',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _selectedGradientIndex =
+                                            (_selectedGradientIndex + 1) %
+                                                _textGradients.length;
+                                      });
+                                    },
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        gradient: LinearGradient(
+                                          colors: _textGradients[_selectedGradientIndex],
+                                        ),
+                                        border: Border.all(color: Colors.white, width: 2),
+                                      ),
+                                      child: const Icon(
+                                        Icons.palette_outlined,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+
+                          // Center Column: Mathematically Centered Shutter Button
+                          Expanded(
+                            child: Center(
+                              child: GestureDetector(
+                                onTap: _handleShutterTap,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    // Outer ring with recording progress & differentiated mode color
+                                    SizedBox(
+                                      width: 82,
+                                      height: 82,
+                                      child: CircularProgressIndicator(
+                                        value: isVlogMode && _isRecording
+                                            ? _recordingDurationSeconds /
+                                                _maxRecordingSeconds
+                                            : 1.0,
+                                        strokeWidth: 4,
+                                        valueColor: AlwaysStoppedAnimation<Color>(
+                                          _isRecording ? AppColors.crimson : shutterColor,
+                                        ),
+                                        backgroundColor:
+                                            Colors.white.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+
+                                    // Inner Trigger
+                                    AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      curve: Curves.easeOutCubic,
+                                      width: _isRecording ? 36 : 64,
+                                      height: _isRecording ? 36 : 64,
+                                      decoration: BoxDecoration(
+                                        color: _isRecording
+                                            ? AppColors.crimson
+                                            : shutterColor,
+                                        borderRadius: BorderRadius.circular(
+                                          _isRecording ? 10 : 32,
+                                        ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: shutterColor.withValues(alpha: 0.35),
+                                            blurRadius: 10,
+                                            spreadRadius: 1,
+                                          ),
+                                        ],
+                                      ),
+                                      child: isTextMode
+                                          ? const Icon(
+                                              Icons.arrow_forward,
+                                              color: Colors.white,
+                                              size: 28,
+                                            )
+                                          : null,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Right Column (72px fixed width for exact symmetry - sparkles removed)
+                          Container(
+                            width: 72,
+                            alignment: Alignment.centerRight,
+                            child: !isTextMode
+                                ? GestureDetector(
+                                    onTap: _switchCamera,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Colors.black.withValues(alpha: 0.4),
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.white.withValues(alpha: 0.3),
+                                              width: 1,
+                                            ),
+                                          ),
+                                          child: const Icon(
+                                            Icons.sync,
+                                            color: Colors.white,
+                                            size: 22,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 5),
+                                        const Text(
+                                          'Flip',
+                                          style: TextStyle(
+                                            color: Colors.white70,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: List.generate(_options.length, (index) {
-                      final isSelected = index == _selectedOptionIndex;
-                      return GestureDetector(
-                        onTap: () => _onOptionSelected(index),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          curve: Curves.easeOutCubic,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? context.colors.questBlue
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(18),
-                          ),
-                          child: Text(
-                            _options[index],
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : Colors.white70,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                              fontSize: 13,
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                ),
-                const SizedBox(height: 24),
+                    const SizedBox(height: 22),
 
-                // Shutter / Action Controls Row
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      // Left: Gallery button or gradient cycle in text mode
-                      if (!isTextMode)
-                        IconButton(
-                          icon: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.45),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                width: 1,
-                              ),
-                            ),
-                            child: const Icon(
-                              Icons.photo_library_outlined,
-                              color: Colors.white,
-                              size: 24,
-                            ),
-                          ),
-                          onPressed: _pickFromGallery,
-                        )
-                      else
-                        // Gradient picker indicator
-                        GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() {
-                              _selectedGradientIndex =
-                                  (_selectedGradientIndex + 1) %
-                                  _textGradients.length;
-                            });
-                          },
-                          child: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                colors: _textGradients[_selectedGradientIndex],
-                              ),
-                              border: Border.all(color: Colors.white, width: 2),
-                            ),
-                            child: const Icon(
-                              Icons.palette_outlined,
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          ),
-                        ),
-
-                      // Center: Shutter Button
-                      GestureDetector(
-                        onTap: () {
-                          if (isTextMode) {
-                            _submitTextExperience();
-                          } else if (isVlogMode) {
-                            if (_isRecording) {
-                              _stopVideoRecording();
-                            } else {
-                              _startVideoRecording();
-                            }
-                          } else {
-                            _takePicture();
-                          }
-                        },
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            // Outer ring with recording progress
-                            SizedBox(
-                              width: 80,
-                              height: 80,
-                              child: CircularProgressIndicator(
-                                value: isVlogMode && _isRecording
-                                    ? _recordingDurationSeconds /
-                                          _maxRecordingSeconds
-                                    : 1.0,
-                                strokeWidth: 4,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                  isVlogMode ? AppColors.crimson : Colors.white,
-                                ),
-                                backgroundColor: Colors.white.withValues(alpha: 0.2),
-                              ),
-                            ),
-
-                            // Inner Shutter Trigger
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              width: _isRecording ? 36 : 64,
-                              height: _isRecording ? 36 : 64,
-                              decoration: BoxDecoration(
-                                color: isVlogMode
-                                    ? AppColors.crimson
-                                    : isTextMode
-                                    ? context.colors.questBlue
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(
-                                  _isRecording ? 10 : 32,
-                                ),
-                              ),
-                              child: isTextMode
-                                  ? const Icon(
-                                      Icons.arrow_forward,
-                                      color: Colors.white,
-                                      size: 28,
-                                    )
-                                  : null,
-                            ),
-                          ],
+                    // Mode Selector Bar (Video | Short | Live | Post) - completely non-overlapping!
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          width: 1,
                         ),
                       ),
-
-                      // Right Spacer for layout symmetry
-                      const SizedBox(width: 48),
-                    ],
-                  ),
-                ),
-              ],
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(_options.length, (index) {
+                          final isSelected = index == _selectedOptionIndex;
+                          return GestureDetector(
+                            onTap: () => _onOptionSelected(index),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Text(
+                                _options[index],
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.white60,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -747,332 +983,27 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   }
 
   Widget _buildCameraMode() {
-    if (_cameraErrorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: context.colors.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.videocam_off_outlined,
-                  size: 48,
-                  color: context.colors.questBlue,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Camera Access Needed',
-                style: TextStyle(
-                  color: context.colors.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                _cameraErrorMessage!,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: context.colors.textMuted,
-                  fontSize: 14,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: context.colors.textPrimary,
-                      side: BorderSide(color: context.colors.border),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    onPressed: () {
-                      HapticFeedback.lightImpact();
-                      _initCameraWithIndex(_selectedCameraIndex);
-                    },
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Try Again'),
-                  ),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.colors.questBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    onPressed: _pickFromGallery,
-                    icon: const Icon(Icons.photo_library, size: 18),
-                    label: const Text('Open Gallery'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (!_isCameraInitialized || _cameraController == null) {
-      return const Center(child: CircularProgressIndicator(color: Colors.white));
-    }
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTapDown: (details) => _onViewfinderTap(details, constraints),
-          onScaleStart: _onScaleStart,
-          onScaleUpdate: _onScaleUpdate,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // Edge-to-edge full viewfinder scaling
-              ClipRect(
-                child: Transform.scale(
-                  scale: _cameraController!.value.aspectRatio,
-                  alignment: Alignment.center,
-                  child: Center(
-                    child: AspectRatio(
-                      aspectRatio: 1 / _cameraController!.value.aspectRatio,
-                      child: CameraPreview(_cameraController!),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Animated Golden Focus Reticle
-              if (_showFocusReticle && _focusPoint != null)
-                Positioned(
-                  left: _focusPoint!.dx - 32,
-                  top: _focusPoint!.dy - 32,
-                  child: IgnorePointer(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 1.35, end: 1.0),
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutBack,
-                      builder: (context, scale, child) {
-                        return Transform.scale(
-                          scale: scale,
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.rectangle,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                color: context.colors.gold,
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: context.colors.gold.withValues(alpha: 0.35),
-                                  blurRadius: 8,
-                                  spreadRadius: 1,
-                                ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Container(
-                                width: 5,
-                                height: 5,
-                                decoration: BoxDecoration(
-                                  color: context.colors.gold,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-
-              // Zoom Level Indicator Pill Badge
-              if (_showZoomBadge)
-                Positioned(
-                  bottom: 110,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: IgnorePointer(
-                      child: AnimatedOpacity(
-                        opacity: _showZoomBadge ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.65),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.25),
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.4),
-                                blurRadius: 8,
-                              ),
-                            ],
-                          ),
-                          child: Text(
-                            '${_currentZoom.toStringAsFixed(1)}x',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
+    return CameraViewfinder(
+      cameraErrorMessage: _cameraErrorMessage,
+      isCameraInitialized: _isCameraInitialized,
+      cameraController: _cameraController,
+      onRetryCamera: () => _initCameraWithIndex(_selectedCameraIndex),
+      onOpenGallery: _pickFromGallery,
+      targetRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
+      showFocusReticle: _showFocusReticle,
+      focusPoint: _focusPoint,
+      showZoomBadge: _showZoomBadge,
+      currentZoom: _currentZoom,
+      onTapDown: _onViewfinderTap,
+      onScaleStart: _onScaleStart,
+      onScaleUpdate: _onScaleUpdate,
     );
   }
 
-  void _onViewfinderTap(TapDownDetails details, BoxConstraints constraints) async {
-    if (!_isCameraInitialized || _cameraController == null) return;
-    final localPosition = details.localPosition;
-    final x = (localPosition.dx / constraints.maxWidth).clamp(0.0, 1.0);
-    final y = (localPosition.dy / constraints.maxHeight).clamp(0.0, 1.0);
-
-    setState(() {
-      _focusPoint = localPosition;
-      _showFocusReticle = true;
-    });
-    HapticFeedback.selectionClick();
-
-    try {
-      await _cameraController!.setFocusPoint(Offset(x, y));
-      await _cameraController!.setExposurePoint(Offset(x, y));
-    } catch (_) {}
-
-    _focusTimer?.cancel();
-    _focusTimer = Timer(const Duration(milliseconds: 1400), () {
-      if (mounted) {
-        setState(() {
-          _showFocusReticle = false;
-        });
-      }
-    });
-  }
-
-  void _onScaleStart(ScaleStartDetails details) {
-    _baseScale = _currentZoom;
-  }
-
-  void _onScaleUpdate(ScaleUpdateDetails details) async {
-    if (!_isCameraInitialized || _cameraController == null) return;
-    if (_maxZoom <= _minZoom) return;
-
-    final newZoom = (_baseScale * details.scale).clamp(_minZoom, _maxZoom);
-    if ((newZoom - _currentZoom).abs() > 0.04) {
-      _currentZoom = newZoom;
-      try {
-        await _cameraController!.setZoomLevel(_currentZoom);
-      } catch (_) {}
-      setState(() {
-        _showZoomBadge = true;
-      });
-      _zoomBadgeTimer?.cancel();
-      _zoomBadgeTimer = Timer(const Duration(milliseconds: 1200), () {
-        if (mounted) {
-          setState(() {
-            _showZoomBadge = false;
-          });
-        }
-      });
-    }
-  }
-
   Widget _buildTextMode() {
-    final gradient = _textGradients[_selectedGradientIndex];
-
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 300),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradient,
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextField(
-              controller: _textController,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
-                height: 1.35,
-              ),
-              maxLines: null,
-              decoration: InputDecoration(
-                hintText: 'Share a real moment, victory, or insight…',
-                hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.6),
-                  fontSize: 26,
-                  fontWeight: FontWeight.w500,
-                ),
-                border: InputBorder.none,
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Tap palette pill hint
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.palette_outlined, color: Colors.white70, size: 14),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Tap palette icon below to change theme',
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.8),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 120), // Clearance for bottom controls
-          ],
-        ),
-      ),
+    return TextExperienceCanvas(
+      gradientColors: _textGradients[_selectedGradientIndex],
+      textController: _textController,
     );
   }
 }

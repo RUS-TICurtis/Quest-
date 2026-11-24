@@ -184,12 +184,16 @@ class MainShell extends ConsumerWidget {
       bottomNavigationBar: idx == 2
           ? null
           : Container(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: context.colors.border, width: 1),
-                ),
-              ),
-              child: BottomNavigationBar(
+              color: context.colors.background,
+              child: SafeArea(
+                top: false,
+                child: Container(
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: context.colors.border, width: 1),
+                    ),
+                  ),
+                  child: BottomNavigationBar(
                 currentIndex: idx,
                 onTap: (i) => _onTap(context, i),
                 backgroundColor: context.colors.background,
@@ -232,6 +236,8 @@ class MainShell extends ConsumerWidget {
                 ],
               ),
             ),
+          ),
+        ),
     );
   }
 

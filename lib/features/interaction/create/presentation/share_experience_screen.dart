@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:video_player/video_player.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/core/media/media_service_gateway.dart';
@@ -18,6 +17,13 @@ import 'package:quest/shared/models/creator_video.dart';
 import 'package:quest/features/interaction/feed/data/feed_provider.dart';
 import 'package:quest/features/society/communities/data/communities_provider.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
+import 'package:quest/features/identity/profile/data/creator_videos_provider.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/community_picker_sheet.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/publish_destinations_selector.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/quest_picker_sheet.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/share_media_thumbnail_card.dart';
+import 'package:quest/features/interaction/create/presentation/widgets/tag_people_picker_sheet.dart';
+import 'package:quest/app.dart';
 
 class ShareExperienceScreen extends ConsumerStatefulWidget {
   final CreateSubmissionPayload? payload;
@@ -51,9 +57,6 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
   final TextEditingController _captionController = TextEditingController();
 
   // Media state
-  VideoPlayerController? _videoPlayerController;
-  bool _isMuted = false;
-  bool _isVideoPaused = false;
   bool _isTextMode = false;
   bool _isVideoMode = false;
   String? _effectiveMediaPath;
@@ -73,6 +76,22 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
   bool get _isCurrentVideo =>
       _isVideoMode || (_effectiveMediaPath != null && _isVideo(_effectiveMediaPath!));
 
+  CreateSubmissionPayload get _effectivePayload {
+    if (widget.payload != null) {
+      return widget.payload!.copyWith(
+        overlayCaption: _captionController.text.isNotEmpty
+            ? _captionController.text
+            : widget.payload!.overlayCaption,
+      );
+    }
+    return CreateSubmissionPayload(
+      mediaType: _isCurrentVideo ? CreateMediaType.video : CreateMediaType.image,
+      mediaPath: _effectiveMediaPath,
+      textContent: _isTextMode ? _captionController.text : null,
+      textBackgroundColor: _textCardColor,
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -85,890 +104,53 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
       } else {
         _effectiveMediaPath = widget.payload!.mediaPath;
         _isVideoMode = widget.payload!.isVideo;
+        if (widget.payload!.overlayCaption != null &&
+            widget.payload!.overlayCaption!.isNotEmpty) {
+          _captionController.text = widget.payload!.overlayCaption!;
+        }
       }
     } else if (widget.mediaPath != null) {
       _effectiveMediaPath = widget.mediaPath;
       _isVideoMode = _isVideo(widget.mediaPath!);
-    }
-
-    if (_effectiveMediaPath != null && _isCurrentVideo) {
-      _isVideoMode = true;
-      if (kIsWeb) {
-        _videoPlayerController = VideoPlayerController.networkUrl(
-          Uri.parse(_effectiveMediaPath!),
-        );
-      } else {
-        _videoPlayerController = VideoPlayerController.file(
-          File(_effectiveMediaPath!),
-        );
-      }
-      _videoPlayerController!.initialize().then((_) {
-        if (!mounted) return;
-        setState(() {});
-        _videoPlayerController?.setLooping(true);
-        _videoPlayerController?.play();
-      }).catchError((e) {
-        debugPrint('VideoPlayerController init error: $e');
-      });
     }
   }
 
   @override
   void dispose() {
     _captionController.dispose();
-    _videoPlayerController?.dispose();
     super.dispose();
   }
 
-  void _toggleVideoPlayback() {
-    if (_videoPlayerController == null || !_videoPlayerController!.value.isInitialized) {
-      return;
-    }
-    HapticFeedback.selectionClick();
-    setState(() {
-      if (_videoPlayerController!.value.isPlaying) {
-        _videoPlayerController!.pause();
-        _isVideoPaused = true;
-      } else {
-        _videoPlayerController!.play();
-        _isVideoPaused = false;
-      }
-    });
-  }
-
-  void _toggleAudioMute() {
-    if (_videoPlayerController == null) return;
-    HapticFeedback.selectionClick();
-    setState(() {
-      _isMuted = !_isMuted;
-      _videoPlayerController!.setVolume(_isMuted ? 0.0 : 1.0);
-    });
-  }
-
-  void _retakeMedia() {
-    HapticFeedback.lightImpact();
-    _videoPlayerController?.pause();
-    _videoPlayerController?.dispose();
-    _videoPlayerController = null;
-    context.pop();
-  }
-
   void _showQuestPicker() {
-    HapticFeedback.lightImpact();
     final userState = ref.read(userProvider).value;
     final quests = userState?.dailyQuests ?? [];
-
-    showModalBottomSheet(
+    QuestPickerSheet.show(
       context: context,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.colors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Link to Active Quest',
-                      style: TextStyle(
-                        color: context.colors.textPrimary,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    if (_selectedQuest != null)
-                      TextButton(
-                        onPressed: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _selectedQuest = null);
-                          Navigator.pop(ctx);
-                        },
-                        child: Text(
-                          'Clear',
-                          style: TextStyle(color: context.colors.crimson),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Verify real-world participation and earn bonus XP on publish.',
-                  style: TextStyle(
-                    color: context.colors.textMuted,
-                    fontSize: 13,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                if (quests.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 24),
-                    child: Center(
-                      child: Text(
-                        'No active quests right now.',
-                        style: TextStyle(color: context.colors.textMuted),
-                      ),
-                    ),
-                  )
-                else
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      itemCount: quests.length,
-                      separatorBuilder: (_, _) => Divider(
-                        color: context.colors.border.withValues(alpha: 0.5),
-                        height: 1,
-                      ),
-                      itemBuilder: (context, index) {
-                        final quest = quests[index];
-                        final isSelected = _selectedQuest?.id == quest.id;
-                        return ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppColors.gold.withValues(alpha: 0.15),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.military_tech_outlined,
-                              color: AppColors.gold,
-                              size: 22,
-                            ),
-                          ),
-                          title: Text(
-                            quest.title,
-                            style: TextStyle(
-                              color: context.colors.textPrimary,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.normal,
-                            ),
-                          ),
-                          subtitle: Text(
-                            '${quest.category} • +${quest.xp} XP',
-                            style: const TextStyle(
-                              color: AppColors.gold,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          trailing: isSelected
-                              ? Icon(
-                                  Icons.check_circle,
-                                  color: context.colors.questBlue,
-                                )
-                              : null,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedQuest = quest);
-                            Navigator.pop(ctx);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
+      quests: quests,
+      selectedQuest: _selectedQuest,
+      onSelectQuest: (quest) => setState(() => _selectedQuest = quest),
     );
   }
 
   void _showCommunityPicker() {
-    HapticFeedback.lightImpact();
     final communitiesAsync = ref.read(communitiesProvider);
     final communities = communitiesAsync.value?.communities ?? [];
-
-    showModalBottomSheet(
+    CommunityPickerSheet.show(
       context: context,
-      backgroundColor: context.colors.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        String query = '';
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final filtered = communities.where((c) {
-              final q = query.toLowerCase();
-              return c.name.toLowerCase().contains(q) ||
-                  c.description.toLowerCase().contains(q) ||
-                  c.category.toLowerCase().contains(q);
-            }).toList();
-
-            return Container(
-              height: MediaQuery.of(context).size.height * 0.65,
-              padding: const EdgeInsets.only(top: 16),
-              child: Column(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.colors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.all(16.0),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Select Community',
-                          style: TextStyle(
-                            color: context.colors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (_selectedCommunity != null)
-                          TextButton(
-                            onPressed: () {
-                              setState(() {
-                                _selectedCommunity = null;
-                                _shareToCommunities = false;
-                              });
-                              Navigator.pop(context);
-                            },
-                            child: Text(
-                              'Clear',
-                              style: TextStyle(color: context.colors.crimson),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                    child: TextField(
-                      style: TextStyle(color: context.colors.textPrimary),
-                      onChanged: (val) => setSheetState(() => query = val),
-                      decoration: InputDecoration(
-                        hintText: 'Search communities…',
-                        hintStyle: TextStyle(color: context.colors.textMuted),
-                        prefixIcon: Icon(
-                          Icons.search,
-                          color: context.colors.textMuted,
-                        ),
-                        filled: true,
-                        fillColor: context.colors.card,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Expanded(
-                    child: filtered.isEmpty
-                        ? Center(
-                            child: Padding(
-                              padding: const EdgeInsets.all(24),
-                              child: Text(
-                                communities.isEmpty
-                                    ? 'No communities available yet.'
-                                    : 'No communities match "$query".',
-                                style: TextStyle(
-                                  color: context.colors.textMuted,
-                                ),
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            itemCount: filtered.length,
-                            itemBuilder: (context, index) {
-                              final comm = filtered[index];
-                              final isSelected =
-                                  _selectedCommunity?.id == comm.id;
-                              return ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: comm.accentColor
-                                      .withValues(alpha: 0.15),
-                                  child: Icon(comm.icon,
-                                      color: comm.accentColor, size: 20),
-                                ),
-                                title: Text(
-                                  comm.name,
-                                  style: TextStyle(
-                                    color: context.colors.textPrimary,
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.normal,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${comm.category} • ${comm.memberCount} members',
-                                  style: TextStyle(
-                                    color: context.colors.textMuted,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                trailing: isSelected
-                                    ? Icon(Icons.check_circle,
-                                        color: context.colors.questBlue)
-                                    : null,
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() {
-                                    _selectedCommunity = comm;
-                                    _shareToCommunities = true;
-                                  });
-                                  Navigator.pop(context);
-                                },
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      communities: communities,
+      selectedCommunity: _selectedCommunity,
+      onSelectCommunity: (comm) => setState(() {
+        _selectedCommunity = comm;
+        _shareToCommunities = comm != null;
+      }),
     );
   }
 
   void _showTagPeoplePicker() {
-    HapticFeedback.lightImpact();
-    final textController = TextEditingController();
-
-    showModalBottomSheet(
+    TagPeoplePickerSheet.show(
       context: context,
-      backgroundColor: context.colors.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-                top: 16,
-                left: 16,
-                right: 16,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: context.colors.border,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Tag People',
-                    style: TextStyle(
-                      color: context.colors.textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  if (_taggedUsers.isNotEmpty) ...[
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: _taggedUsers.map((tag) {
-                        return Chip(
-                          label: Text('@$tag'),
-                          backgroundColor: context.colors.questBlue
-                              .withValues(alpha: 0.15),
-                          labelStyle: TextStyle(
-                            color: context.colors.questBlue,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          deleteIcon: const Icon(Icons.close, size: 16),
-                          onDeleted: () {
-                            setSheetState(() {
-                              _taggedUsers.remove(tag);
-                            });
-                            setState(() {});
-                          },
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: textController,
-                          style: TextStyle(color: context.colors.textPrimary),
-                          decoration: InputDecoration(
-                            hintText: 'Enter username (e.g. jules)',
-                            hintStyle:
-                                TextStyle(color: context.colors.textMuted),
-                            prefixText: '@',
-                            prefixStyle:
-                                TextStyle(color: context.colors.questBlue),
-                            filled: true,
-                            fillColor: context.colors.card,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                          onSubmitted: (val) {
-                            final trimmed =
-                                val.trim().replaceAll('@', '').toLowerCase();
-                            if (trimmed.isNotEmpty &&
-                                !_taggedUsers.contains(trimmed)) {
-                              setSheetState(() {
-                                _taggedUsers.add(trimmed);
-                                textController.clear();
-                              });
-                              setState(() {});
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        style: IconButton.styleFrom(
-                          backgroundColor: context.colors.questBlue,
-                          foregroundColor: Colors.white,
-                        ),
-                        icon: const Icon(Icons.add),
-                        onPressed: () {
-                          final trimmed = textController.text
-                              .trim()
-                              .replaceAll('@', '')
-                              .toLowerCase();
-                          if (trimmed.isNotEmpty &&
-                              !_taggedUsers.contains(trimmed)) {
-                            setSheetState(() {
-                              _taggedUsers.add(trimmed);
-                              textController.clear();
-                            });
-                            setState(() {});
-                          }
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: context.colors.questBlue,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () => Navigator.pop(context),
-                      child: const Text('Done'),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildMediaPreview() {
-    if (_isTextMode) {
-      // Elegant text status card preview
-      return Container(
-        height: 240,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: LinearGradient(
-            colors: [
-              _textCardColor,
-              _textCardColor.withValues(alpha: 0.75),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: _textCardColor.withValues(alpha: 0.3),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.edit_note, color: Colors.white, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'TEXT EXPERIENCE',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.refresh, color: Colors.white),
-                  tooltip: 'Retake / edit text',
-                  onPressed: _retakeMedia,
-                ),
-              ],
-            ),
-            const Spacer(),
-            Text(
-              _captionController.text.isNotEmpty
-                  ? _captionController.text
-                  : 'Your written insight will appear here…',
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                height: 1.35,
-              ),
-            ),
-            const Spacer(),
-          ],
-        ),
-      );
-    }
-
-    if (_effectiveMediaPath != null && _isCurrentVideo) {
-      // Video Preview with Playback & Audio Controls
-      final isInitialized = _videoPlayerController != null &&
-          _videoPlayerController!.value.isInitialized;
-
-      return Container(
-        constraints: const BoxConstraints(maxHeight: 340),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: context.colors.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: context.colors.border),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            if (isInitialized)
-              GestureDetector(
-                onTap: _toggleVideoPlayback,
-                child: AspectRatio(
-                  aspectRatio: _videoPlayerController!.value.aspectRatio,
-                  child: VideoPlayer(_videoPlayerController!),
-                ),
-              )
-            else
-              const Center(
-                child: CircularProgressIndicator(color: Colors.white),
-              ),
-
-            // Play / Pause central indicator
-            if (isInitialized && _isVideoPaused)
-              GestureDetector(
-                onTap: _toggleVideoPlayback,
-                child: Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.play_arrow,
-                    size: 40,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-
-            // Top Retake action button
-            Positioned(
-              top: 12,
-              left: 12,
-              child: GestureDetector(
-                onTap: _retakeMedia,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      width: 1,
-                    ),
-                  ),
-                  child: const Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.replay, color: Colors.white, size: 14),
-                      SizedBox(width: 4),
-                      Text(
-                        'Retake',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-
-            // Bottom Audio Mute toggle
-            if (isInitialized)
-              Positioned(
-                bottom: 12,
-                right: 12,
-                child: GestureDetector(
-                  onTap: _toggleAudioMute,
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      _isMuted ? Icons.volume_off : Icons.volume_up,
-                      color: Colors.white,
-                      size: 18,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-
-    // Photo Preview
-    return Container(
-      constraints: const BoxConstraints(maxHeight: 340),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.colors.border),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          if (_effectiveMediaPath != null)
-            kIsWeb
-                ? Image.network(
-                    _effectiveMediaPath!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.image_not_supported_outlined,
-                                size: 48, color: context.colors.textMuted),
-                            const SizedBox(height: 8),
-                            Text('Photo Preview',
-                                style: TextStyle(color: context.colors.textMuted)),
-                          ],
-                        ),
-                      );
-                    },
-                  )
-                : Image.file(
-                    File(_effectiveMediaPath!),
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) {
-                      return Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.image_not_supported_outlined,
-                                size: 48, color: context.colors.textMuted),
-                            const SizedBox(height: 8),
-                            Text('Photo Preview',
-                                style: TextStyle(color: context.colors.textMuted)),
-                          ],
-                        ),
-                      );
-                    },
-                  )
-          else
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.image, size: 48, color: context.colors.textMuted),
-                  const SizedBox(height: 8),
-                  Text('Media Preview',
-                      style: TextStyle(color: context.colors.textMuted)),
-                ],
-              ),
-            ),
-
-          // Retake button on photo
-          Positioned(
-            top: 12,
-            left: 12,
-            child: GestureDetector(
-              onTap: _retakeMedia,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    width: 1,
-                  ),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.replay, color: Colors.white, size: 14),
-                    SizedBox(width: 4),
-                    Text(
-                      'Retake',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDestinationPill({
-    required IconData icon,
-    required String label,
-    required String subtitle,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? context.colors.questBlue.withValues(alpha: 0.15)
-                : context.colors.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isSelected
-                  ? context.colors.questBlue
-                  : context.colors.border,
-              width: isSelected ? 1.5 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(
-                    icon,
-                    size: 20,
-                    color: isSelected
-                        ? context.colors.questBlue
-                        : context.colors.textMuted,
-                  ),
-                  if (isSelected)
-                    Icon(
-                      Icons.check_circle,
-                      size: 16,
-                      color: context.colors.questBlue,
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                label,
-                style: TextStyle(
-                  color: context.colors.textPrimary,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: TextStyle(
-                  color: context.colors.textMuted,
-                  fontSize: 10,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
+      taggedUsers: _taggedUsers,
+      onChanged: () => setState(() {}),
     );
   }
 
@@ -999,9 +181,15 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 1. Responsive Media Review Viewport
-            _buildMediaPreview(),
-            const SizedBox(height: 20),
+            // 1. Media Summary Thumbnail Card
+            ShareMediaThumbnailCard(
+              payload: _effectivePayload,
+              onEdit: () {
+                HapticFeedback.lightImpact();
+                context.pop();
+              },
+            ),
+            const SizedBox(height: 16),
 
             // 2. Active Quest Proof Banner
             GestureDetector(
@@ -1195,37 +383,19 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
             ),
             const SizedBox(height: 12),
 
-            Row(
-              children: [
-                _buildDestinationPill(
-                  icon: Icons.history_toggle_off,
-                  label: 'Story',
-                  subtitle: '24 hours',
-                  isSelected: _shareToStory,
-                  onTap: () => setState(() => _shareToStory = !_shareToStory),
-                ),
-                const SizedBox(width: 8),
-                _buildDestinationPill(
-                  icon: Icons.dynamic_feed,
-                  label: 'Feed',
-                  subtitle: 'Permanent',
-                  isSelected: _shareToFeed,
-                  onTap: () => setState(() => _shareToFeed = !_shareToFeed),
-                ),
-                const SizedBox(width: 8),
-                _buildDestinationPill(
-                  icon: Icons.groups_outlined,
-                  label: 'Guild',
-                  subtitle: _selectedCommunity?.name ?? 'Select',
-                  isSelected: _shareToCommunities,
-                  onTap: () {
-                    setState(() => _shareToCommunities = !_shareToCommunities);
-                    if (_shareToCommunities && _selectedCommunity == null) {
-                      _showCommunityPicker();
-                    }
-                  },
-                ),
-              ],
+            PublishDestinationsSelector(
+              shareToStory: _shareToStory,
+              shareToFeed: _shareToFeed,
+              shareToCommunities: _shareToCommunities,
+              communityName: _selectedCommunity?.name,
+              onToggleStory: () => setState(() => _shareToStory = !_shareToStory),
+              onToggleFeed: () => setState(() => _shareToFeed = !_shareToFeed),
+              onToggleCommunities: () {
+                setState(() => _shareToCommunities = !_shareToCommunities);
+                if (_shareToCommunities && _selectedCommunity == null) {
+                  _showCommunityPicker();
+                }
+              },
             ),
 
             const SizedBox(height: 36),
@@ -1349,7 +519,9 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                       muxAssetId = result.assetId;
                                     }
                                   } else {
-                                    mediaUrl = _effectiveMediaPath;
+                                    throw Exception(
+                                      'Video upload to Mux/Cloudinary failed. Please check network connection.',
+                                    );
                                   }
                                 } else {
                                   updateStatus('Uploading image…');
@@ -1358,10 +530,14 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                     bytes,
                                     MediaPurpose.feed,
                                   );
-                                  mediaUrl ??= _effectiveMediaPath;
+                                  if (mediaUrl == null || !mediaUrl.startsWith('http')) {
+                                    throw Exception(
+                                      'Image upload to Cloudinary failed. Please check network connection.',
+                                    );
+                                  }
                                 }
                               } else {
-                                mediaUrl = _effectiveMediaPath;
+                                throw Exception('Media file bytes are empty or unreadable.');
                               }
                             } else {
                               if (!_effectiveMediaPath!.startsWith('http')) {
@@ -1382,7 +558,9 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                       muxAssetId = result.assetId;
                                     }
                                   } else {
-                                    mediaUrl = _effectiveMediaPath;
+                                    throw Exception(
+                                      'Video upload to Mux/Cloudinary failed. Please check network connection.',
+                                    );
                                   }
                                 } else {
                                   updateStatus('Uploading image…');
@@ -1391,14 +569,22 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                     file,
                                     MediaPurpose.feed,
                                   );
-                                  mediaUrl ??= _effectiveMediaPath;
+                                  if (mediaUrl == null || !mediaUrl.startsWith('http')) {
+                                    throw Exception(
+                                      'Image upload to Cloudinary failed. Please check network connection.',
+                                    );
+                                  }
                                 }
                               } else {
                                 mediaUrl = _effectiveMediaPath;
                               }
                             }
 
-                            mediaUrl ??= _effectiveMediaPath;
+                            if (!_isTextMode &&
+                                (mediaUrl == null || !mediaUrl.startsWith('http')) &&
+                                (muxPlaybackId == null || muxPlaybackId.isEmpty)) {
+                              throw Exception('Cannot publish: Media upload failed or invalid remote URL.');
+                            }
                           }
 
                           updateStatus('Publishing experience…');
@@ -1426,10 +612,19 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                               videosJson = data['videos'] ?? [];
                               publishSucceeded = true;
                             } else if (data != null && data['error'] != null) {
-                              debugPrint('[ShareExperience] publish-experience backend notice: ${data['error']}');
+                              debugPrint('[ShareExperience] publish-experience backend error: ${data['error']}');
+                              publishSucceeded = false;
+                              if (mounted) {
+                                updateStatus('Server error — saving locally…');
+                              }
                             }
                           } catch (invokeErr) {
-                            debugPrint('[ShareExperience] publish-experience invocation note: $invokeErr');
+                            debugPrint('[ShareExperience] publish-experience invocation error: $invokeErr');
+                            publishSucceeded = false;
+                            // Surface the error to the user instead of silently falling back
+                            if (mounted) {
+                              updateStatus('Network error — saving locally…');
+                            }
                           }
 
                           // If edge function returned persisted videos, map them; otherwise use local optimistic fallback
@@ -1447,6 +642,9 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                   ref
                                       .read(feedControllerProvider)
                                       .insertVideoTop(newFeedVideo);
+                                  ref
+                                      .read(creatorVideosProvider.notifier)
+                                      .addVideoLocally(newFeedVideo);
                                 } catch (_) {}
                               }
                             }
@@ -1463,7 +661,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                   );
                                   ref
                                       .read(storiesProvider.notifier)
-                                      .addStoryLocally(newStory);
+                                      .addStory(newStory);
                                 } catch (_) {}
                               }
                             }
@@ -1490,7 +688,9 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                   creatorUsername: currentUsername,
                                   creatorAvatarUrl: currentAvatar,
                                   videoUrl: finalMedia,
-                                  thumbnailUrl: finalMedia,
+                                  thumbnailUrl: muxPlaybackId != null
+                                      ? 'https://image.mux.com/$muxPlaybackId/thumbnail.jpg'
+                                      : finalMedia,
                                   title: postTitle,
                                   description: postDesc,
                                   viewCount: 1,
@@ -1501,10 +701,14 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                   engagementScore: 1.0,
                                   durationSeconds: 15,
                                   muxPlaybackId: muxPlaybackId,
+                                  visibility: 'public',
                                 );
                                 ref
                                     .read(feedControllerProvider)
                                     .insertVideoTop(localFeedVideo);
+                                ref
+                                    .read(creatorVideosProvider.notifier)
+                                    .addVideoLocally(localFeedVideo);
                               } catch (err) {
                                 debugPrint('[ShareExperience] Local feed insert note: $err');
                               }
@@ -1524,7 +728,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                 );
                                 ref
                                     .read(storiesProvider.notifier)
-                                    .addStoryLocally(localStory);
+                                    .addStory(localStory);
                               } catch (err) {
                                 debugPrint('[ShareExperience] Local story insert note: $err');
                               }
@@ -1546,30 +750,66 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
 
                           if (!context.mounted) return;
                           HapticFeedback.lightImpact();
-                          ScaffoldMessenger.of(context).showSnackBar(
+
+                          final String snackMessage;
+                          final Color snackColor;
+                          if (publishSucceeded) {
+                            snackMessage = _selectedQuest != null
+                                ? '🎉 Published & +${_selectedQuest!.xp} XP Awarded!'
+                                : _usedFallback
+                                ? '🎉 Shared via backup storage!'
+                                : '🎉 Experience Shared Successfully!';
+                            snackColor = context.colors.emerald;
+                          } else {
+                            snackMessage = '💾 Saved locally — syncing in background.';
+                            snackColor = context.colors.questBlue;
+                          }
+
+                          // 1. Dispatch persistent floating snackbar on root messenger key
+                          rootScaffoldMessengerKey.currentState?.removeCurrentSnackBar();
+                          rootScaffoldMessengerKey.currentState?.showSnackBar(
                             SnackBar(
-                              content: Text(
-                                _selectedQuest != null
-                                    ? '✅ Published & +${_selectedQuest!.xp} XP Awarded!'
-                                    : _usedFallback
-                                    ? '✅ Shared via Cloudinary backup!'
-                                    : '✅ Experience Shared Successfully!',
+                              content: Row(
+                                children: [
+                                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      snackMessage,
+                                      style: const TextStyle(fontWeight: FontWeight.w600, color: Colors.white),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              backgroundColor: context.colors.emerald,
+                              backgroundColor: snackColor,
+                              behavior: SnackBarBehavior.floating,
+                              duration: const Duration(seconds: 4),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                           );
-                          context.go('/home');
+
+                          // 2. Unwind navigation stack so the screen NEVER gets stuck
+                          if (mounted) {
+                            setState(() {
+                              _isUploading = false;
+                            });
+                          }
+
+                          if (context.mounted) {
+                            context.go('/feed');
+                          }
                         } catch (e) {
                           await AppNotificationService().showUploadFailed();
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          rootScaffoldMessengerKey.currentState?.removeCurrentSnackBar();
+                          rootScaffoldMessengerKey.currentState?.showSnackBar(
                             SnackBar(
                               content: Text('Error sharing experience: $e'),
-                              backgroundColor: context.colors.crimson,
+                              backgroundColor: AppColors.crimson,
+                              behavior: SnackBarBehavior.floating,
                             ),
                           );
                         } finally {
-                          if (context.mounted) {
+                          if (mounted) {
                             setState(() {
                               _isUploading = false;
                             });

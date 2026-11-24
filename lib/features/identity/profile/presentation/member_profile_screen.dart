@@ -233,7 +233,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           ),
                           onPressed: () {
                             HapticFeedback.lightImpact();
-                            context.push('/messages/t1');
+                            context.push('/connect/${widget.memberId}');
                           },
                         ),
                         SizedBox(width: 8),

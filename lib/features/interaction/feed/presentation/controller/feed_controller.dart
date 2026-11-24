@@ -74,6 +74,48 @@ class FeedController {
     isLoadingMore.value = false;
   }
 
+  void toggleLike(String videoId) {
+    final list = List<CreatorVideo>.from(videos.value);
+    final idx = list.indexWhere((v) => v.id == videoId);
+    if (idx == -1) return;
+
+    final video = list[idx];
+    final newLiked = !video.isLiked;
+    final newCount = newLiked
+        ? video.likeCount + 1
+        : (video.likeCount > 0 ? video.likeCount - 1 : 0);
+
+    list[idx] = video.copyWith(
+      isLiked: newLiked,
+      likeCount: newCount,
+    );
+    videos.value = list;
+  }
+
+  void incrementCommentCount(String videoId) {
+    final list = List<CreatorVideo>.from(videos.value);
+    final idx = list.indexWhere((v) => v.id == videoId);
+    if (idx == -1) return;
+
+    final video = list[idx];
+    list[idx] = video.copyWith(
+      commentCount: video.commentCount + 1,
+    );
+    videos.value = list;
+  }
+
+  void incrementShareCount(String videoId) {
+    final list = List<CreatorVideo>.from(videos.value);
+    final idx = list.indexWhere((v) => v.id == videoId);
+    if (idx == -1) return;
+
+    final video = list[idx];
+    list[idx] = video.copyWith(
+      shareCount: video.shareCount + 1,
+    );
+    videos.value = list;
+  }
+
   void onPageChanged(int index) {
     if (currentIndex.value == index) return;
     currentIndex.value = index;

@@ -367,7 +367,7 @@ class EventDetailScreen extends ConsumerWidget {
                 label: Text('Event Discussion'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  context.push('/messages/1');
+                  context.push('/connect/${event.id}');
                 },
               ),
             ),

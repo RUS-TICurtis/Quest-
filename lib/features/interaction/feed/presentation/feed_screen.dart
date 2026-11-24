@@ -8,8 +8,10 @@ import 'package:quest/core/video/feed_video_pool.dart';
 import 'package:quest/shared/models/creator_video.dart';
 import 'package:quest/features/interaction/feed/data/feed_provider.dart';
 import 'package:quest/features/interaction/feed/data/feed_repository.dart';
-import 'package:quest/features/identity/auth/data/auth_provider.dart';
 import 'package:quest/shared/widgets/expandable_caption.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/features/interaction/feed/presentation/widgets/comments_sheet.dart';
+import 'package:quest/shared/widgets/in_app_share_sheet.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
   const FeedScreen({super.key});
@@ -19,284 +21,56 @@ class FeedScreen extends ConsumerStatefulWidget {
 }
 
 class _FeedScreenState extends ConsumerState<FeedScreen> {
-  void _promptSignIn(String actionName) {
-    HapticFeedback.selectionClick();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: context.colors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Icon(
-                  Icons.lock_outline,
-                  size: 40,
-                  color: context.colors.questBlue,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Sign In Required',
-                  style: TextStyle(
-                    color: context.colors.textPrimary,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Join Quest to $actionName, follow creators, and earn XP.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: context.colors.textSecondary,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.colors.questBlue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      context.push('/login');
-                    },
-                    child: const Text(
-                      'Sign In / Create Account',
-                      style: TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  String? _animatingHeartVideoId;
 
   Future<void> _handleLike(CreatorVideo video) async {
-    final accessLevel = ref.read(authProvider).accessLevel;
-    if (accessLevel != AccessLevel.member) {
-      _promptSignIn('like experiences');
-      return;
-    }
-
     HapticFeedback.lightImpact();
+    // Instant optimistic toggle
+    ref.read(feedControllerProvider).toggleLike(video.id);
+
     try {
       await ref.read(feedRepositoryProvider).likeVideo(video.id);
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Liked!'),
-          duration: Duration(seconds: 1),
-        ),
-      );
     } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not like video: $e')),
-      );
+      debugPrint('[FeedScreen] like error: $e');
     }
+  }
+
+  void _handleDoubleTapLike(CreatorVideo video) {
+    if (!video.isLiked) {
+      _handleLike(video);
+    }
+    HapticFeedback.mediumImpact();
+    setState(() => _animatingHeartVideoId = video.id);
+    Future.delayed(const Duration(milliseconds: 800), () {
+      if (mounted && _animatingHeartVideoId == video.id) {
+        setState(() => _animatingHeartVideoId = null);
+      }
+    });
   }
 
   void _handleComment(CreatorVideo video) {
-    final accessLevel = ref.read(authProvider).accessLevel;
-    if (accessLevel != AccessLevel.member) {
-      _promptSignIn('comment on videos');
-      return;
-    }
-    HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Comments are coming soon!')),
-    );
+    CommentsSheet.show(context, video);
   }
 
   void _showShareSheet(CreatorVideo video) {
-    HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    InAppShareSheet.show(
       context: context,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.colors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor:
-                          context.colors.questBlue.withValues(alpha: 0.2),
-                      backgroundImage: video.creatorAvatarUrl != null
-                          ? NetworkImage(video.creatorAvatarUrl!)
-                          : null,
-                      child: video.creatorAvatarUrl == null
-                          ? const Icon(Icons.person, color: Colors.white, size: 20)
-                          : null,
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Share @${video.creatorUsername ?? "creator"}\'s experience',
-                            style: TextStyle(
-                              color: context.colors.textPrimary,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                          if (video.description.isNotEmpty)
-                            Text(
-                              video.description,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: context.colors.textMuted,
-                                fontSize: 12,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _buildShareAction(
-                      icon: Icons.link,
-                      label: 'Copy Link',
-                      onTap: () async {
-                        Navigator.pop(ctx);
-                        await Clipboard.setData(
-                          ClipboardData(
-                            text: 'https://qwst.run/experience/${video.id}',
-                          ),
-                        );
-                        HapticFeedback.lightImpact();
-                        ref.read(feedRepositoryProvider).shareVideo(video.id);
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: const Text('📋 Link copied to clipboard!'),
-                            backgroundColor: context.colors.emerald,
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
-                      },
-                    ),
-                    _buildShareAction(
-                      icon: Icons.chat_bubble_outline,
-                      label: 'Send in Chat',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        HapticFeedback.lightImpact();
-                        ref.read(feedRepositoryProvider).shareVideo(video.id);
-                        context.push('/connect?tab=messages');
-                      },
-                    ),
-                    _buildShareAction(
-                      icon: Icons.groups_outlined,
-                      label: 'Guild Post',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        HapticFeedback.lightImpact();
-                        ref.read(feedRepositoryProvider).shareVideo(video.id);
-                        context.push('/connect?tab=communities');
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
-            ),
-          ),
-        );
+      title: video.title.isNotEmpty
+          ? video.title
+          : '@${video.creatorUsername ?? "creator"}\'s experience',
+      subtitle: video.description,
+      thumbnailUrl: video.thumbnailUrl,
+      shareUrl: 'https://qwst.run/experience/${video.id}',
+      authorName: video.creatorUsername,
+      authorAvatarUrl: video.creatorAvatarUrl,
+      onShared: () {
+        ref.read(feedControllerProvider).incrementShareCount(video.id);
+        ref.read(feedRepositoryProvider).shareVideo(video.id);
       },
-    );
-  }
-
-  Widget _buildShareAction({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: context.colors.card,
-              shape: BoxShape.circle,
-              border: Border.all(color: context.colors.border),
-            ),
-            child: Icon(icon, color: context.colors.textPrimary, size: 24),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: context.colors.textSecondary,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
   Future<void> _handleShare(CreatorVideo video) async {
-    final accessLevel = ref.read(authProvider).accessLevel;
-    if (accessLevel != AccessLevel.member) {
-      _promptSignIn('share experiences');
-      return;
-    }
     _showShareSheet(video);
   }
 
@@ -336,8 +110,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     ),
                     const SizedBox(height: 20),
                     Text(
-                      // TODO: Implement a more engaging message for the user based on their activity, interests, and profile. make it target them to post something, anything at all, or to complete quests to continue doomscrolling
-                      'No Videos in Feed',
+                      'Feed is Quiet',
                       style: TextStyle(
                         color: context.colors.textPrimary,
                         fontSize: 20,
@@ -346,7 +119,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Be the first explorer to capture and publish a video experience.',
+                      'Be the first explorer to capture, link a quest, and broadcast an experience.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: context.colors.textMuted,
@@ -419,6 +192,42 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             overlayBuilder: (context, video, index) {
               return Stack(
                 children: [
+                  // Full-screen double tap layer to like
+                  Positioned.fill(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onDoubleTap: () => _handleDoubleTapLike(video),
+                    ),
+                  ),
+
+                  // Animated Pop Heart on Double Tap
+                  if (_animatingHeartVideoId == video.id)
+                    Center(
+                      child: IgnorePointer(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0.2, end: 1.3),
+                          duration: const Duration(milliseconds: 350),
+                          curve: Curves.elasticOut,
+                          builder: (context, scale, child) {
+                            return Transform.scale(
+                              scale: scale,
+                              child: const Icon(
+                                Icons.favorite,
+                                color: Colors.redAccent,
+                                size: 100,
+                                shadows: [
+                                  Shadow(
+                                    blurRadius: 20,
+                                    color: Colors.black54,
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+
                   // Creator info overlay
                   Positioned(
                     bottom: 40,
@@ -427,12 +236,31 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          '@${video.creatorUsername ?? 'creator'}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
+                        GestureDetector(
+                          onTap: () {
+                            if (video.creatorId.isNotEmpty) {
+                              context.push('/profile/${video.creatorId}');
+                            }
+                          },
+                          child: Row(
+                            children: [
+                              AppAvatar(
+                                name: video.creatorUsername ?? 'Creator',
+                                avatarUrl: video.creatorAvatarUrl,
+                                radius: 18,
+                                border: Border.all(color: Colors.white, width: 1.5),
+                              ),
+                              const SizedBox(width: 10),
+                              Text(
+                                '@${video.creatorUsername ?? 'creator'}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  shadows: [Shadow(blurRadius: 4, color: Colors.black)],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -441,6 +269,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 14,
+                            shadows: [Shadow(blurRadius: 4, color: Colors.black)],
                           ),
                           maxLines: 2,
                         ),
@@ -455,8 +284,9 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     child: Column(
                       children: [
                         _buildActionIcon(
-                          Icons.favorite_border,
+                          video.isLiked ? Icons.favorite : Icons.favorite_border,
                           '${video.likeCount}',
+                          color: video.isLiked ? Colors.redAccent : Colors.white,
                           onTap: () => _handleLike(video),
                         ),
                         const SizedBox(height: 16),
@@ -483,12 +313,13 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
     );
   }
 
-  Widget _buildActionIcon(IconData icon, String label, {VoidCallback? onTap}) {
+  Widget _buildActionIcon(IconData icon, String label, {VoidCallback? onTap, Color? color}) {
     return GestureDetector(
       onTap: onTap,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         children: [
-          Icon(icon, color: Colors.white, size: 32),
+          Icon(icon, color: color ?? Colors.white, size: 32),
           const SizedBox(height: 4),
           Text(
             label,

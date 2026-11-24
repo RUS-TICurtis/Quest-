@@ -1,12 +1,21 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:quest/core/media/media_service_gateway.dart';
+import 'package:quest/core/media/media_purpose.dart';
 import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/features/interaction/messaging/data/models/message_grouping.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/bubbles/bubble_types.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/chat_app_bar.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/chat_attachment_sheet.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/chat_banner_overlays.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/chat_message_context_menu.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/create_poll_dialog.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/telegram_wallpaper.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/voice_note_bubble.dart';
 import 'package:quest/features/interaction/messaging/presentation/whatsapp_text_field.dart';
@@ -22,8 +31,15 @@ class CustomPayload extends CustomBubbleData {
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String threadId;
+  final String? recipientPhone;
+  final String? recipientName;
 
-  const ChatScreen({super.key, required this.threadId});
+  const ChatScreen({
+    super.key,
+    required this.threadId,
+    this.recipientPhone,
+    this.recipientName,
+  });
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -37,12 +53,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _isSearching = false;
   String _searchQuery = '';
   ChatMessage? _replyingMessage;
+  ChatMessage? _editingMessage;
   bool _isSelectionMode = false;
   final Set<String> _selectedMessageIds = {};
   
   bool _showEmojiPicker = false;
   final FocusNode _focusNode = FocusNode();
-  final bool _isUploadingMedia = false;
+  bool _isUploadingMedia = false;
 
   @override
   void initState() {
@@ -62,11 +79,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     super.dispose();
   }
 
-  void _sendMessage() {
+  Future<void> _sendMessage() async {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
 
     HapticFeedback.lightImpact();
+
+    if (_editingMessage != null) {
+      await ref.read(chatProvider.notifier).editMessage(
+        threadId: widget.threadId,
+        messageId: _editingMessage!.id,
+        newText: text,
+      );
+      _textController.clear();
+      setState(() {
+        _editingMessage = null;
+      });
+      return;
+    }
 
     ReplyData? replyData;
     if (_replyingMessage != null) {
@@ -106,142 +136,212 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _openAttachmentSheet() {
-    HapticFeedback.lightImpact();
+    ChatAttachmentSheet.show(
+      context: context,
+      onPickGallery: _showMediaPickerOptions,
+      onSendFile: _sendSampleFile,
+      onCreatePoll: _showCreatePollDialog,
+      onSendLocation: _sendLocationMessage,
+      onSendContact: _sendContactCard,
+    );
+  }
+
+  void _showMediaPickerOptions() {
     showModalBottomSheet(
       context: context,
       backgroundColor: const Color(0xFF17212B),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.white24,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    _attachmentOption(
-                      icon: Icons.photo_library_rounded,
-                      color: const Color(0xFF2AABEE),
-                      label: 'Gallery',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _sendSampleImage();
-                      },
-                    ),
-                    _attachmentOption(
-                      icon: Icons.insert_drive_file_rounded,
-                      color: const Color(0xFF33C659),
-                      label: 'File',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _sendSampleFile();
-                      },
-                    ),
-                    _attachmentOption(
-                      icon: Icons.poll_rounded,
-                      color: const Color(0xFFFF9500),
-                      label: 'Poll',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        _sendSamplePoll();
-                      },
-                    ),
-                    _attachmentOption(
-                      icon: Icons.location_on_rounded,
-                      color: const Color(0xFF007AFF),
-                      label: 'Location',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Live location sharing active'),
-                          ),
-                        );
-                      },
-                    ),
-                    _attachmentOption(
-                      icon: Icons.person_rounded,
-                      color: const Color(0xFFAF52DE),
-                      label: 'Contact',
-                      onTap: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Share contact card')),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ],
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_outlined, color: Color(0xFF2AABEE)),
+              title: const Text('Send Photo', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndSendMedia(isVideo: false);
+              },
             ),
-          ),
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined, color: Color(0xFF2AABEE)),
+              title: const Text('Send Video', style: TextStyle(color: Colors.white)),
+              onTap: () {
+                Navigator.pop(ctx);
+                _pickAndSendMedia(isVideo: true);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickAndSendMedia({required bool isVideo}) async {
+    final picker = ImagePicker();
+    try {
+      final XFile? file = isVideo
+          ? await picker.pickVideo(source: ImageSource.gallery)
+          : await picker.pickImage(source: ImageSource.gallery);
+
+      if (file == null) return;
+
+      setState(() => _isUploadingMedia = true);
+
+      String? uploadedUrl;
+      if (!isVideo) {
+        uploadedUrl = await MediaServiceGateway.uploadImage(
+          File(file.path),
+          MediaPurpose.chat,
         );
+      } else {
+        final res = await MediaServiceGateway.uploadVideo(
+          File(file.path),
+          MediaPurpose.chat,
+        );
+        uploadedUrl = res?.url;
+      }
+
+      final mediaUrl = uploadedUrl ?? file.path;
+      await ref.read(chatProvider.notifier).sendMessage(
+            threadId: widget.threadId,
+            text: isVideo ? '📹 Video' : '📷 Photo',
+            type: isVideo ? MessageType.video : MessageType.image,
+            mediaUrl: mediaUrl,
+          );
+
+      if (mounted) {
+        setState(() => _isUploadingMedia = false);
+        _scrollToBottom();
+      }
+    } catch (e) {
+      debugPrint('[ChatScreen] Media upload error: $e');
+      if (mounted) {
+        setState(() => _isUploadingMedia = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to send media: $e')),
+        );
+      }
+    }
+  }
+
+  void _sendLocationMessage() {
+    ref.read(chatProvider.notifier).sendMessage(
+          threadId: widget.threadId,
+          text: '📍 Shared Current Location (Quest Hub)',
+          type: MessageType.linkPreview,
+          linkTitle: 'Current Location',
+          linkSubtitle: 'Quest Hub • Real-time Geo Coordinates',
+          linkTargetRoute: '/connect?tab=radar',
+        );
+    _scrollToBottom();
+  }
+
+  void _sendContactCard() {
+    ref.read(chatProvider.notifier).sendMessage(
+          threadId: widget.threadId,
+          text: '👤 Contact Card: Explorer',
+          type: MessageType.text,
+        );
+    _scrollToBottom();
+  }
+
+  void _sendSampleFile() {
+    ref.read(chatProvider.notifier).sendMessage(
+          threadId: widget.threadId,
+          text: 'Quest_Specification.pdf',
+          type: MessageType.file,
+          fileName: 'Quest_Specification.pdf',
+          fileSize: 2048500,
+        );
+    _scrollToBottom();
+  }
+
+  void _showCreatePollDialog() {
+    CreatePollDialog.show(
+      context: context,
+      onCreate: (q, o1, o2) {
+        ref.read(chatProvider.notifier).sendMessage(
+              threadId: widget.threadId,
+              text: q,
+              type: MessageType.poll,
+              pollData: PollData(
+                question: q,
+                options: [
+                  PollOption(id: 'opt_1', title: o1),
+                  PollOption(id: 'opt_2', title: o2),
+                ],
+              ),
+            );
+        _scrollToBottom();
       },
     );
   }
 
-  Widget _attachmentOption({
-    required IconData icon,
-    required Color color,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.lightImpact();
-        onTap();
-      },
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-            child: Icon(icon, color: Colors.white, size: 28),
+  void _confirmClearHistory(BuildContext context, String targetId) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF17212B),
+        title: const Text('Clear Chat History?', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'Are you sure you want to clear all messages in this conversation?',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
           ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              ref.read(chatProvider.notifier).clearHistory(targetId);
+            },
+            child: const Text('Clear', style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
     );
   }
 
-  void _sendSampleImage() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Gallery upload coming soon!')),
-    );
-  }
-
-  void _sendSampleFile() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('File upload coming soon!')),
-    );
-  }
-
-  void _sendSamplePoll() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Poll creation coming soon!')),
+  void _confirmDeleteChat(BuildContext context, String targetId) {
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: const Color(0xFF17212B),
+        title: const Text('Delete Chat?', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'This will delete the conversation and all messages.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            onPressed: () {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              ref.read(chatProvider.notifier).deleteThread(targetId);
+              if (mounted) {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/connect');
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
     );
   }
 
@@ -259,146 +359,56 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   void _showMessageContextMenu(ChatMessage msg) {
-    HapticFeedback.mediumImpact();
-    showModalBottomSheet(
+    ChatMessageContextMenu.show(
       context: context,
-      backgroundColor: const Color(0xFF17212B),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Emoji Quick Reactions Bar
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-                margin: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF242F3D),
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: ['❤️', '👍', '🔥', '😂', '👏', '🚀', '🎉'].map((
-                    emoji,
-                  ) {
-                    return GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.pop(ctx);
-                        ref
-                            .read(chatProvider.notifier)
-                            .toggleReaction(
-                              threadId: widget.threadId,
-                              messageId: msg.id,
-                              emoji: emoji,
-                            );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 26),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-
-              ListTile(
-                leading: const Icon(
-                  Icons.reply_rounded,
-                  color: Color(0xFF2AABEE),
-                ),
-                title: const Text(
-                  'Reply',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() {
-                    _replyingMessage = msg;
-                  });
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.copy_rounded, color: Colors.white70),
-                title: const Text(
-                  'Copy Text',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  Clipboard.setData(ClipboardData(text: msg.text));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Copied to clipboard')),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.push_pin_outlined,
-                  color: Colors.white70,
-                ),
-                title: const Text(
-                  'Pin Message',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(chatProvider.notifier)
-                      .pinMessage(threadId: widget.threadId, messageId: msg.id);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Message pinned to header')),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.check_circle_outline_rounded,
-                  color: Colors.white70,
-                ),
-                title: const Text(
-                  'Select',
-                  style: TextStyle(color: Colors.white),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  setState(() {
-                    _isSelectionMode = true;
-                    _selectedMessageIds.add(msg.id);
-                  });
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.delete_outline_rounded,
-                  color: Colors.redAccent,
-                ),
-                title: const Text(
-                  'Delete',
-                  style: TextStyle(color: Colors.redAccent),
-                ),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  ref
-                      .read(chatProvider.notifier)
-                      .deleteMessage(
-                        threadId: widget.threadId,
-                        messageId: msg.id,
-                      );
-                },
-              ),
-            ],
-          ),
+      msg: msg,
+      onReaction: (emoji) {
+        ref.read(chatProvider.notifier).toggleReaction(
+              threadId: widget.threadId,
+              messageId: msg.id,
+              emoji: emoji,
+            );
+      },
+      onReply: () {
+        setState(() {
+          _replyingMessage = msg;
+        });
+      },
+      onEdit: (msg.isMe && msg.type == MessageType.text)
+          ? () {
+              setState(() {
+                _editingMessage = msg;
+                _textController.text = msg.text;
+              });
+              _focusNode.requestFocus();
+            }
+          : null,
+      onCopy: () {
+        Clipboard.setData(ClipboardData(text: msg.text));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Copied to clipboard')),
         );
+      },
+      onPin: () {
+        ref.read(chatProvider.notifier).pinMessage(
+              threadId: widget.threadId,
+              messageId: msg.id,
+            );
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message pinned to header')),
+        );
+      },
+      onSelect: () {
+        setState(() {
+          _isSelectionMode = true;
+          _selectedMessageIds.add(msg.id);
+        });
+      },
+      onDelete: () {
+        ref.read(chatProvider.notifier).deleteMessage(
+              threadId: widget.threadId,
+              messageId: msg.id,
+            );
       },
     );
   }
@@ -459,10 +469,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
             // AI Suggestion Chips (if available)
             if (isAi && thread.aiSuggestions.isNotEmpty)
-              _buildAiSuggestionsBar(thread.aiSuggestions),
+              AiSuggestionsBar(
+                suggestions: thread.aiSuggestions,
+                onSuggestionSelected: (prompt) {
+                  ref
+                      .read(chatProvider.notifier)
+                      .sendMessage(threadId: widget.threadId, text: prompt);
+                  _scrollToBottom();
+                },
+              ),
 
             // Active Reply Preview Banner
-            if (_replyingMessage != null) _buildReplyPreviewBanner(),
+            if (_replyingMessage != null)
+              ReplyPreviewBanner(
+                message: _replyingMessage!,
+                onCancel: () {
+                  setState(() {
+                    _replyingMessage = null;
+                  });
+                },
+              ),
+            // Active Edit Preview Banner
+            if (_editingMessage != null)
+              EditPreviewBanner(
+                message: _editingMessage!,
+                onCancel: () {
+                  setState(() {
+                    _editingMessage = null;
+                    _textController.clear();
+                  });
+                },
+              ),
 
             _buildMessageInput(true), // We assume dark mode for Telegram style currently
             if (_showEmojiPicker)
@@ -482,289 +519,70 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     bool isAi,
     Color telegramBlue,
   ) {
-    if (_isSearching) {
-      return AppBar(
-        backgroundColor: const Color(0xFF17212B),
-        elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () {
-            setState(() {
-              _isSearching = false;
-              _searchQuery = '';
-              _searchController.clear();
-            });
-          },
-        ),
-        title: TextField(
-          controller: _searchController,
-          autofocus: true,
-          style: const TextStyle(color: Colors.white, fontSize: 16),
-          cursorColor: telegramBlue,
-          decoration: const InputDecoration(
-            hintText: 'Search in chat...',
-            hintStyle: TextStyle(color: Colors.white54, fontSize: 15),
-            border: InputBorder.none,
+    return ChatAppBar(
+      thread: thread,
+      isAi: isAi,
+      isSearching: _isSearching,
+      searchController: _searchController,
+      searchQuery: _searchQuery,
+      onSearchChanged: (val) {
+        setState(() {
+          _searchQuery = val.trim();
+        });
+      },
+      onCloseSearch: () {
+        setState(() {
+          _isSearching = false;
+          _searchQuery = '';
+          _searchController.clear();
+        });
+      },
+      isSelectionMode: _isSelectionMode,
+      selectedMessageIds: _selectedMessageIds,
+      onCloseSelection: () {
+        setState(() {
+          _isSelectionMode = false;
+          _selectedMessageIds.clear();
+        });
+      },
+      onForwardSelected: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Forward ${_selectedMessageIds.length} messages'),
           ),
-          onChanged: (val) {
-            setState(() {
-              _searchQuery = val.trim();
-            });
-          },
-        ),
-        actions: [
-          if (_searchQuery.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.close, color: Colors.white70),
-              onPressed: () {
-                setState(() {
-                  _searchQuery = '';
-                  _searchController.clear();
-                });
-              },
-            ),
-        ],
-      );
-    }
-
-    if (_isSelectionMode) {
-      return AppBar(
-        backgroundColor: const Color(0xFF17212B),
-        elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.close, color: Colors.white),
-          onPressed: () {
-            setState(() {
-              _isSelectionMode = false;
-              _selectedMessageIds.clear();
-            });
-          },
-        ),
-        title: Text(
-          '${_selectedMessageIds.length} selected',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.forward_rounded, color: Colors.white),
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Forward ${_selectedMessageIds.length} messages',
-                  ),
-                ),
+        );
+      },
+      onDeleteSelected: () {
+        for (var id in _selectedMessageIds) {
+          ref.read(chatProvider.notifier).deleteMessage(
+                threadId: widget.threadId,
+                messageId: id,
               );
-            },
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.delete_outline_rounded,
-              color: Colors.redAccent,
-            ),
-            onPressed: () {
-              for (var id in _selectedMessageIds) {
-                ref
-                    .read(chatProvider.notifier)
-                    .deleteMessage(threadId: widget.threadId, messageId: id);
-              }
-              setState(() {
-                _isSelectionMode = false;
-                _selectedMessageIds.clear();
-              });
-            },
-          ),
-        ],
-      );
-    }
-
-    final avatarColor = isAi
-        ? const Color(0xFF2AABEE)
-        : const Color(0xFF6C5CE7);
-    String statusSubtitle = 'online';
-    if (isAi) {
-      statusSubtitle = 'bot';
-    } else if (thread.isGroup) {
-      statusSubtitle = '${thread.memberCount ?? 120} members';
-    } else if (thread.isChannel) {
-      statusSubtitle = '${thread.memberCount ?? 1500} subscribers';
-    } else if (!thread.isOnline && thread.lastSeenText != null) {
-      statusSubtitle = thread.lastSeenText!;
-    }
-
-    return AppBar(
-      backgroundColor: const Color(0xFF17212B),
-      elevation: 0.5,
-      leadingWidth: 40,
-      leading: IconButton(
-        padding: const EdgeInsets.only(left: 8),
-        icon: const Icon(Icons.arrow_back, color: Colors.white),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/connect');
-          }
-        },
-      ),
-      title: Row(
-        children: [
-          Stack(
-            children: [
-              CircleAvatar(
-                radius: 19,
-                backgroundColor: avatarColor.withValues(alpha: 0.25),
-                backgroundImage: thread.avatarUrl != null
-                    ? NetworkImage(thread.avatarUrl!)
-                    : null,
-                child: thread.avatarUrl == null
-                    ? (isAi
-                          ? Icon(
-                              Icons.auto_awesome,
-                              color: avatarColor,
-                              size: 20,
-                            )
-                          : Text(
-                              thread.name.isNotEmpty ? thread.name[0] : 'Q',
-                              style: TextStyle(
-                                color: avatarColor,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 16,
-                              ),
-                            ))
-                    : null,
-              ),
-              if (thread.isOnline || isAi)
-                Positioned(
-                  bottom: 0,
-                  right: 0,
-                  child: Container(
-                    width: 11,
-                    height: 11,
-                    decoration: BoxDecoration(
-                      color: isAi
-                          ? const Color(0xFF2AABEE)
-                          : const Color(0xFF00C853),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF17212B),
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        thread.name,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isAi || thread.isChannel) ...[
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.verified,
-                        color: Color(0xFF2AABEE),
-                        size: 14,
-                      ),
-                    ],
-                  ],
-                ),
-                Text(
-                  statusSubtitle,
-                  style: TextStyle(
-                    color: (thread.isOnline || isAi)
-                        ? const Color(0xFF2AABEE)
-                        : Colors.white54,
-                    fontSize: 12,
-                    fontWeight: (thread.isOnline || isAi)
-                        ? FontWeight.w500
-                        : FontWeight.normal,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.search, color: Colors.white),
-          tooltip: 'Search in chat',
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            setState(() {
-              _isSearching = true;
-            });
-          },
-        ),
-        IconButton(
-          icon: const Icon(Icons.call_outlined, color: Colors.white),
-          tooltip: 'Audio Call',
-          onPressed: () {
-            HapticFeedback.lightImpact();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Starting call with ${thread.name}...')),
-            );
-          },
-        ),
-        PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: Colors.white),
-          color: const Color(0xFF17212B),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          onSelected: (val) {
-            HapticFeedback.lightImpact();
-            ScaffoldMessenger.of(
-              context,
-            ).showSnackBar(SnackBar(content: Text('$val selected')));
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(
-              value: 'Mute',
-              child: Text(
-                'Mute notifications',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'Clear',
-              child: Text(
-                'Clear history',
-                style: TextStyle(color: Colors.white),
-              ),
-            ),
-            const PopupMenuItem(
-              value: 'Delete',
-              child: Text(
-                'Delete chat',
-                style: TextStyle(color: Colors.redAccent),
-              ),
-            ),
-          ],
-        ),
-      ],
+        }
+        setState(() {
+          _isSelectionMode = false;
+          _selectedMessageIds.clear();
+        });
+      },
+      onSearchPressed: () {
+        setState(() {
+          _isSearching = true;
+        });
+      },
+      onCallPressed: () {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Starting call with ${thread.name}...')),
+        );
+      },
+      onMutePressed: () {
+        ref.read(chatProvider.notifier).toggleMuteThread(widget.threadId);
+      },
+      onClearHistoryPressed: () {
+        _confirmClearHistory(context, widget.threadId);
+      },
+      onDeleteChatPressed: () {
+        _confirmDeleteChat(context, widget.threadId);
+      },
     );
   }
 
@@ -1009,113 +827,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  Widget _buildAiSuggestionsBar(List<String> suggestions) {
-    return Container(
-      height: 42,
-      margin: const EdgeInsets.only(bottom: 6),
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        scrollDirection: Axis.horizontal,
-        itemCount: suggestions.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
-          final prompt = suggestions[i];
-          return GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              ref
-                  .read(chatProvider.notifier)
-                  .sendMessage(threadId: widget.threadId, text: prompt);
-              _scrollToBottom();
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF17212B),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFF2AABEE).withValues(alpha: 0.4),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.auto_awesome,
-                    color: Color(0xFF2AABEE),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    prompt,
-                    style: const TextStyle(
-                      color: Color(0xFF2AABEE),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildReplyPreviewBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFF17212B),
-        border: Border(top: BorderSide(color: Colors.black26)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 3,
-            height: 32,
-            decoration: BoxDecoration(
-              color: const Color(0xFF2AABEE),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Reply to ${_replyingMessage!.isMe ? "You" : (_replyingMessage!.senderName ?? "User")}',
-                  style: const TextStyle(
-                    color: Color(0xFF2AABEE),
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(
-                  _replyingMessage!.text,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            icon: const Icon(Icons.close, color: Colors.white54, size: 18),
-            onPressed: () {
-              setState(() {
-                _replyingMessage = null;
-              });
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
   void _toggleEmojiPicker() {
     setState(() {
       _showEmojiPicker = !_showEmojiPicker;
@@ -1131,7 +842,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return WhatsAppTextField(
       controller: _textController,
       focusNode: _focusNode,
-      hintText: 'Message...',
+      hintText: 'Message',
       onSend: _sendMessage,
       onAttachmentPressed: _openAttachmentSheet,
       onToggleEmoji: _toggleEmojiPicker,

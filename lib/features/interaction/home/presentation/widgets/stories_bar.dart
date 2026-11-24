@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/features/interaction/home/data/stories_provider.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/features/identity/profile/data/user_provider.dart';
 
 import 'package:quest/features/interaction/home/presentation/widgets/story_viewer_modal_v2.dart';
 import 'my_status_modal.dart';
@@ -14,6 +16,7 @@ class StoriesBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final storiesAsync = ref.watch(storiesProvider);
+    final currentUser = ref.watch(userProvider).value;
     final allStories = storiesAsync.value ?? [];
 
     final myStories = allStories
@@ -44,14 +47,24 @@ class StoriesBar extends ConsumerWidget {
         separatorBuilder: (_, _) => const SizedBox(width: 14),
         itemBuilder: (context, index) {
           if (index == 0) {
-            // "My Story" button with WhatsApp-style status flow
+            // "My Story" button: tap opens full-screen story viewer; long press opens status details
             return GestureDetector(
               onTap: () {
                 HapticFeedback.lightImpact();
                 if (hasMyStories) {
-                  MyStatusModal.show(context, myStories: myStories);
+                  StoryViewerModalV2.show(
+                    context,
+                    customStories: myStories,
+                    initialIndex: 0,
+                  );
                 } else {
                   context.push('/create');
+                }
+              },
+              onLongPress: () {
+                if (hasMyStories) {
+                  HapticFeedback.mediumImpact();
+                  MyStatusModal.show(context, myStories: myStories);
                 }
               },
               child: Column(
@@ -90,11 +103,11 @@ class StoriesBar extends ConsumerWidget {
                           clipBehavior: Clip.antiAlias,
                           child: Center(
                             child: hasMyStories
-                                ? _buildMyStoryAvatar(myStories.first, context)
-                                : Icon(
-                                    Icons.person,
-                                    color: context.colors.textMuted,
-                                    size: 36,
+                                ? _buildMyStoryAvatar(myStories.first, context, currentUser?.name)
+                                : AppAvatar(
+                                    name: currentUser?.name ?? 'You',
+                                    avatarUrl: currentUser?.avatarUrl,
+                                    radius: 35,
                                   ),
                           ),
                         ),
@@ -217,23 +230,22 @@ class StoriesBar extends ConsumerWidget {
   }
 
   Widget _buildFallbackIcon(StoryItem story, BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: story.ringColor.withValues(alpha: 0.15),
-        shape: BoxShape.circle,
-      ),
-      child: Center(child: Icon(story.icon, color: story.ringColor, size: 32)),
+    return AppAvatar(
+      name: story.authorName,
+      avatarUrl: story.authorAvatar,
+      radius: 35,
     );
   }
 
-  Widget _buildMyStoryAvatar(StoryItem story, BuildContext context) {
+  Widget _buildMyStoryAvatar(StoryItem story, BuildContext context, String? currentUserName) {
+    final effectiveName = currentUserName ?? story.authorName;
     if (story.muxPlaybackId != null && story.muxPlaybackId!.isNotEmpty) {
       return Image.network(
         'https://image.mux.com/${story.muxPlaybackId}/thumbnail.jpg',
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => _buildFallbackIcon(story, context),
+        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     } else if (story.content != null && story.content!.startsWith('http')) {
       return Image.network(
@@ -241,7 +253,7 @@ class StoriesBar extends ConsumerWidget {
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => _buildFallbackIcon(story, context),
+        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     } else if (story.authorAvatar != null && story.authorAvatar!.isNotEmpty) {
       return Image.network(
@@ -249,9 +261,9 @@ class StoriesBar extends ConsumerWidget {
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => _buildFallbackIcon(story, context),
+        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     }
-    return _buildFallbackIcon(story, context);
+    return AppAvatar(name: effectiveName, radius: 35);
   }
 }
