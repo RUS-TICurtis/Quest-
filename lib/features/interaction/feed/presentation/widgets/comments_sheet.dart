@@ -41,7 +41,7 @@ class VideoCommentItem {
           'Explorer',
       authorUsername: profile?['username'] as String?,
       authorAvatarUrl: profile?['avatar_url'] as String?,
-      text: json['text'] as String? ?? json['comment_text'] as String? ?? '',
+      text: json['content'] as String? ?? json['text'] as String? ?? json['comment_text'] as String? ?? '',
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -151,18 +151,6 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
     // 3. Dispatch to FeedRepository
     try {
       await ref.read(feedRepositoryProvider).commentOnVideo(widget.video.id, trimmed);
-    } catch (_) {}
-
-    // 4. Direct DB insert if authenticated
-    try {
-      if (currentUserId != 'u_me') {
-        await Supabase.instance.client.from('video_comments').insert({
-          'video_id': widget.video.id,
-          'author_id': currentUserId,
-          'text': trimmed,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      }
     } catch (_) {}
 
     if (mounted) {

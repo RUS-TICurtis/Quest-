@@ -20,13 +20,12 @@ abstract class ChatRepository {
     int? fileSize,
     PollData? pollData,
   });
-  Future<bool> sendSmsMessage({
-    required String threadId,
-    required String recipient,
-    required String recipientName,
-    required String text,
-  });
   Future<String> getOrCreateRoomForUser(String otherUserId);
+  Future<String> getOrCreateContextRoom({
+    required String contextId,
+    required String title,
+    required String roomType,
+  });
   Future<String> createGroupChat({
     required String name,
     required List<String> memberUserIds,

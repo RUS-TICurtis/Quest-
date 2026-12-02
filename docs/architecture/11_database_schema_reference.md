@@ -1,5 +1,5 @@
 # 11. Database Schema Reference
-_Last Modified: 2026-10-19_
+_Last Modified: 2026-12-02_
 
 ## The Schema Rule
 When interacting with the database from Dart or Edge Functions, **only use what has already been created in the Supabase schema migrations**. Supabase accepts what is defined in its tables. Our schemas feature a mix of `camelCase` (e.g. `createdAt`) and `snake_case` (e.g. `avatar_url`). Do not attempt to enforce a single naming convention in Dart; use the exact column names as defined in the DB.
@@ -58,6 +58,20 @@ _Last Modified: 2026-10-17_
 - **RLS Policies**:
   - `Anyone can view active beacons`: `SELECT` allowed where `expires_at > timezone('utc'::text, now())`
   - `Authenticated users can create beacons`: `INSERT` allowed with `auth.uid() = creator_id`
+
+---
+## Audit Remediation Migration (`20261202000000_audit_remediation.sql`)
+_Last Modified: 2026-12-02_
+
+- Standardized all video pipelines (`get_edge_feed`, `like-video`, `mux-webhook`, `sync-mux-status`, `admin-moderate-video`, `update-creator-video`, `story-cleanup`, `CreatorVideosNotifier`) on `public.videos`.
+- Added missing columns (`profiles.updated_at`, `videos.visibility`, `daily_quests.category`, `communities."bannerUrl"`, `events."muxPlaybackId"`/`"videoUrl"`, `chat_rooms.room_type`/`handle`/`description`, `chat_messages` rich media/link/metadata columns) and FK `community_posts_author_profile_fkey`.
+- Hardened RLS for `chat_messages`, `notifications` (`UPDATE`/`DELETE`), `stories` (`UPDATE`/`DELETE`), `events` (`UPDATE`), and coordinated `award_xp` with `protect_profile_columns`.
+
+---
+## Events Staging Pipeline Migration (`20261202010000_events_staging_columns.sql`)
+_Last Modified: 2026-12-02_
+
+- Added `source`, `external_url`, `ghana_region`, `latitude`, `longitude`, and `starts_at` to `public.events` with `UNIQUE (source, external_url)` (`events_source_external_url_key`) for idempotent publishing from `Quest_backend` (Option A).
   - `Authenticated users can update attendee lists`: `UPDATE` allowed for joining active beacons
   - `Creators can delete their own beacons`: `DELETE` allowed with `auth.uid() = creator_id`
 - **Automation**: `pg_cron` hourly scheduled job (`cleanup_expired_beacons`) deletes beacons past their `expires_at` timestamp.

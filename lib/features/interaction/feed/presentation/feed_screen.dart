@@ -156,21 +156,27 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
             );
           }
 
-          return VideoFeed<CreatorVideo>(
-            poolProvider: feedVideoPoolProvider,
-            items: videos,
-            urlBuilder: (video) {
-              if (video.muxPlaybackId != null &&
-                  video.muxPlaybackId!.isNotEmpty) {
-                return 'https://stream.mux.com/${video.muxPlaybackId!}.m3u8';
-              }
-              return video.videoUrl;
-            },
-            scrollDirection: Axis.vertical,
-            onPageChanged: (index) {
-              feedController.onPageChanged(index);
-            },
-            isLoadingMore: feedController.isLoadingMore.value,
+          return ValueListenableBuilder<bool>(
+            valueListenable: feedController.isLoadingMore,
+            builder: (context, isLoadingMore, _) {
+              return VideoFeed<CreatorVideo>(
+                poolProvider: feedVideoPoolProvider,
+                items: videos,
+                urlBuilder: (video) {
+                  if (video.muxPlaybackId != null &&
+                      video.muxPlaybackId!.isNotEmpty) {
+                    return 'https://stream.mux.com/${video.muxPlaybackId!}.m3u8';
+                  }
+                  return video.videoUrl;
+                },
+                scrollDirection: Axis.vertical,
+                onPageChanged: (index) {
+                  feedController.onPageChanged(index);
+                  if (index >= 0 && index < videos.length) {
+                    ref.read(feedRepositoryProvider).markVideoSeen(videos[index].id);
+                  }
+                },
+                isLoadingMore: isLoadingMore,
             fallbackBuilder: (context, video, index) {
               return Container(
                 color: Colors.black,
@@ -306,6 +312,8 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                   ),
                 ],
               );
+            },
+          );
             },
           );
         },

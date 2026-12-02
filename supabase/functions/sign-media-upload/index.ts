@@ -156,6 +156,7 @@ serve(async (req: Request) => {
         body: JSON.stringify({
           new_asset_settings: {
             playback_policy: ["public"],
+            mp4_support: "standard",
             passthrough: user.id,
           },
           cors_origin: "*",

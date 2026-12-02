@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quest/core/storage/local_database_service.dart';
 import 'package:quest/core/storage/local_storage_service.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/identity/auth/data/auth_provider.dart';
@@ -192,7 +193,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      newPassCtrl.dispose();
+      confirmPassCtrl.dispose();
+    });
   }
 
   void _showSignOutDialog(BuildContext context) {
@@ -794,16 +798,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 Icons.chevron_right,
                 color: context.colors.textMuted,
               ),
-              onTap: () {
+              onTap: () async {
                 HapticFeedback.mediumImpact();
                 PaintingBinding.instance.imageCache.clear();
                 PaintingBinding.instance.imageCache.clearLiveImages();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: const Text('Media cache cleared successfully!'),
-                    backgroundColor: context.colors.emerald,
-                  ),
-                );
+                try {
+                  final localDb = ref.read(localDatabaseProvider);
+                  await localDb.feedVideoBox.clear();
+                  await localDb.storyBox.clear();
+                } catch (_) {}
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Media cache cleared successfully!'),
+                      backgroundColor: context.colors.emerald,
+                    ),
+                  );
+                }
               },
             ),
           ]),

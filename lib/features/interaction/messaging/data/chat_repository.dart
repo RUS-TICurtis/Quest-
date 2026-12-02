@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,6 @@ import 'package:quest/core/network/network_info.dart';
 import 'package:quest/core/storage/local_database_service.dart';
 import 'package:quest/core/storage/models/local_chat_room.dart';
 import 'package:quest/core/storage/models/local_chat_message.dart';
-import 'package:quest/core/sms/sms_service.dart';
 import 'package:quest/core/storage/local_storage_service.dart';
 import 'cortex_ai_service.dart';
 import 'chat_provider.dart';
@@ -28,6 +28,7 @@ class SupabaseChatRepository implements ChatRepository {
 
   RealtimeChannel? _realtimeChannel;
   StreamController<List<ChatThread>>? _activeController;
+  Timer? _syncDebounce;
 
   SupabaseChatRepository(
     this._supabase,
@@ -37,6 +38,7 @@ class SupabaseChatRepository implements ChatRepository {
   );
 
   void dispose() {
+    _syncDebounce?.cancel();
     _realtimeChannel?.unsubscribe();
     _activeController?.close();
   }
@@ -54,7 +56,7 @@ class SupabaseChatRepository implements ChatRepository {
     if (userId != 'me') {
       _syncThreads(userId);
 
-      // Realtime subscription — triggers background sync on any message changes
+      // Realtime subscription — debounced background sync on message changes
       _realtimeChannel?.unsubscribe();
       _realtimeChannel = _supabase
           .channel('chat_messages_for_$userId')
@@ -62,7 +64,13 @@ class SupabaseChatRepository implements ChatRepository {
             event: PostgresChangeEvent.all,
             schema: 'public',
             table: 'chat_messages',
-            callback: (_) => _syncThreads(userId),
+            callback: (_) {
+              _syncDebounce?.cancel();
+              _syncDebounce = Timer(
+                const Duration(milliseconds: 350),
+                () => _syncThreads(userId),
+              );
+            },
           )
           .subscribe();
     }
@@ -148,9 +156,62 @@ class SupabaseChatRepository implements ChatRepository {
             ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
       final messages = localMessages.map<ChatMessage>((m) {
-        final isSms = m.roomId.startsWith('sms_') ||
-            m.type == 'sms' ||
-            localRoom.roomId.startsWith('sms_');
+        Map<String, dynamic> meta = const {};
+        if (m.metadataJson != null && m.metadataJson!.isNotEmpty) {
+          try {
+            meta = jsonDecode(m.metadataJson!) as Map<String, dynamic>;
+          } catch (_) {}
+        }
+
+        ReplyData? replyTo;
+        if (meta['replyTo'] is Map<String, dynamic>) {
+          final r = meta['replyTo'] as Map<String, dynamic>;
+          replyTo = ReplyData(
+            originalMessageId: r['originalMessageId'] as String? ?? '',
+            senderId: r['senderId'] as String? ?? '',
+            senderName: r['senderName'] as String? ?? '',
+            previewText: r['previewText'] as String? ?? '',
+          );
+        }
+
+        PollData? pollData;
+        if (meta['pollData'] is Map<String, dynamic>) {
+          final p = meta['pollData'] as Map<String, dynamic>;
+          final opts = (p['options'] as List<dynamic>? ?? [])
+              .map(
+                (o) => PollOption(
+                  id: o['id'] as String? ?? '',
+                  title: o['title'] as String? ?? '',
+                  voterUserIds: (o['voterUserIds'] as List<dynamic>?)
+                          ?.map((e) => e.toString())
+                          .toList() ??
+                      const [],
+                ),
+              )
+              .toList();
+          pollData = PollData(
+            question: p['question'] as String? ?? m.text,
+            options: opts,
+            isMultipleAnswers: p['isMultipleAnswers'] as bool? ??
+                p['isMultipleChoice'] as bool? ??
+                false,
+          );
+        }
+
+        final reactions = (meta['reactions'] as List<dynamic>? ?? [])
+            .map(
+              (r) => BubbleReaction(
+                emoji: r['emoji'] as String? ?? '',
+                userIds: (r['userIds'] as List<dynamic>?)
+                        ?.map((e) => e.toString())
+                        .toList() ??
+                    const [],
+                count: (r['count'] as num?)?.toInt() ?? 1,
+              ),
+            )
+            .where((r) => r.emoji.isNotEmpty)
+            .toList();
+
         return ChatMessage(
           id: m.messageId,
           text: m.text,
@@ -162,7 +223,16 @@ class SupabaseChatRepository implements ChatRepository {
             orElse: () => MessageType.text,
           ),
           status: m.isPending ? MessageStatus.pending : MessageStatus.read,
-          isSms: isSms,
+          mediaUrl: m.mediaUrl,
+          fileName: m.fileName,
+          fileSize: m.fileSize,
+          linkTitle: m.linkTitle,
+          linkSubtitle: m.linkSubtitle,
+          linkTargetRoute: m.linkTargetRoute,
+          replyTo: replyTo,
+          pollData: pollData,
+          reactions: reactions,
+          isPinned: meta['isPinned'] as bool? ?? false,
         );
       }).toList();
 
@@ -182,8 +252,15 @@ class SupabaseChatRepository implements ChatRepository {
         avatarUrl = cachedProfile.avatarUrl;
       }
 
-      final isGroup = localRoom.roomId.startsWith('grp_') || localRoom.roomId.startsWith('group_');
-      final isChannel = localRoom.roomId.startsWith('chn_') || localRoom.roomId.startsWith('channel_');
+      final isGroup = localRoom.roomType == 'group' ||
+          localRoom.roomType == 'community' ||
+          localRoom.roomType == 'event' ||
+          localRoom.roomId.startsWith('grp_') ||
+          localRoom.roomId.startsWith('group_');
+      final isChannel = localRoom.roomType == 'channel' ||
+          localRoom.roomId.startsWith('chn_') ||
+          localRoom.roomId.startsWith('channel_');
+      final pinnedMsg = messages.where((m) => m.isPinned).lastOrNull;
 
       threads.add(
         ChatThread(
@@ -199,6 +276,7 @@ class SupabaseChatRepository implements ChatRepository {
           isGroup: isGroup,
           isChannel: isChannel,
           avatarUrl: avatarUrl,
+          pinnedMessageText: pinnedMsg?.text,
           messages: messages,
         ),
       );
@@ -273,6 +351,8 @@ class SupabaseChatRepository implements ChatRepository {
           } catch (_) {}
         }
 
+        final String resolvedRoomType = (roomData['room_type'] as String?) ??
+            (isGroup ? 'group' : 'dm');
         final localRoom = LocalChatRoom(
           roomId: roomId,
           name: resolvedRoomName,
@@ -280,6 +360,7 @@ class SupabaseChatRepository implements ChatRepository {
           lastMessageTime: roomData['lastMessageTime'] ?? '',
           unreadCount: 0,
           isAiCoach: false,
+          roomType: resolvedRoomType,
         );
         await _localDb.chatRoomsBox.put(roomId, localRoom);
 
@@ -291,14 +372,24 @@ class SupabaseChatRepository implements ChatRepository {
             .limit(50);
 
         for (var m in messagesData) {
+          final meta = m['metadata'];
           final localMsg = LocalChatMessage(
             messageId: m['id'],
             roomId: roomId,
             text: m['text'] ?? '',
-            senderId: m['senderId'],
-            createdAt: m['createdAt'] ?? '',
+            senderId: m['senderId'] ?? '',
+            createdAt: m['createdAt'] ?? m['time'] ?? '',
             type: m['type'] ?? 'text',
             isPending: false,
+            mediaUrl: m['media_url'] as String?,
+            fileName: m['file_name'] as String?,
+            fileSize: (m['file_size'] as num?)?.toInt(),
+            linkTitle: m['linkTitle'] as String?,
+            linkSubtitle: m['linkSubtitle'] as String?,
+            linkTargetRoute: m['linkTargetRoute'] as String?,
+            metadataJson: meta is Map
+                ? jsonEncode(meta)
+                : (meta is String ? meta : null),
           );
           await _localDb.chatMessagesBox.put(localMsg.messageId, localMsg);
         }
@@ -371,6 +462,32 @@ class SupabaseChatRepository implements ChatRepository {
     final userId = _supabase.auth.currentUser?.id ?? 'me';
 
     final tempId = 'msg_${now.millisecondsSinceEpoch}';
+    final Map<String, dynamic> metadata = {};
+    if (replyTo != null) {
+      metadata['replyTo'] = {
+        'originalMessageId': replyTo.originalMessageId,
+        'senderId': replyTo.senderId,
+        'senderName': replyTo.senderName,
+        'previewText': replyTo.previewText,
+      };
+    }
+    if (pollData != null) {
+      metadata['pollData'] = {
+        'question': pollData.question,
+        'isMultipleAnswers': pollData.isMultipleAnswers,
+        'options': pollData.options
+            .map(
+              (o) => {
+                'id': o.id,
+                'title': o.title,
+                'voterUserIds': o.voterUserIds,
+              },
+            )
+            .toList(),
+      };
+    }
+    final metadataStr = metadata.isNotEmpty ? jsonEncode(metadata) : null;
+
     final localMsg = LocalChatMessage(
       messageId: tempId,
       roomId: threadId,
@@ -379,6 +496,13 @@ class SupabaseChatRepository implements ChatRepository {
       createdAt: now.toIso8601String(),
       type: type.toString().split('.').last,
       isPending: userId != 'me',
+      mediaUrl: mediaUrl,
+      fileName: fileName,
+      fileSize: fileSize,
+      linkTitle: linkTitle,
+      linkSubtitle: linkSubtitle,
+      linkTargetRoute: linkTargetRoute,
+      metadataJson: metadataStr,
     );
 
     // 1. Instantly record locally in Hive for zero-latency UI rendering
@@ -451,6 +575,13 @@ class SupabaseChatRepository implements ChatRepository {
                 'text': text,
                 'time': now.toIso8601String(),
                 'type': type.toString().split('.').last,
+                'media_url': ?mediaUrl,
+                'file_name': ?fileName,
+                'file_size': ?fileSize,
+                'linkTitle': ?linkTitle,
+                'linkSubtitle': ?linkSubtitle,
+                'linkTargetRoute': ?linkTargetRoute,
+                if (metadata.isNotEmpty) 'metadata': metadata,
               },
             );
           } catch (_) {
@@ -460,6 +591,13 @@ class SupabaseChatRepository implements ChatRepository {
               'text': text,
               'time': now.toIso8601String(),
               'type': type.toString().split('.').last,
+              'media_url': ?mediaUrl,
+              'file_name': ?fileName,
+              'file_size': ?fileSize,
+              'linkTitle': ?linkTitle,
+              'linkSubtitle': ?linkSubtitle,
+              'linkTargetRoute': ?linkTargetRoute,
+              if (metadata.isNotEmpty) 'metadata': metadata,
             });
           }
 
@@ -472,6 +610,13 @@ class SupabaseChatRepository implements ChatRepository {
             createdAt: now.toIso8601String(),
             type: type.toString().split('.').last,
             isPending: false,
+            mediaUrl: mediaUrl,
+            fileName: fileName,
+            fileSize: fileSize,
+            linkTitle: linkTitle,
+            linkSubtitle: linkSubtitle,
+            linkTargetRoute: linkTargetRoute,
+            metadataJson: metadataStr,
           );
           await _localDb.chatMessagesBox.put(tempId, confirmedMsg);
         } catch (e) {
@@ -488,19 +633,37 @@ class SupabaseChatRepository implements ChatRepository {
           .toList()
         ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
+      final now = DateTime.now();
+      final replyId = 'cortex_${now.millisecondsSinceEpoch}';
+      final createdAtIso = now.toIso8601String();
+
       final res = await _cortexService.generateResponse(
         history: history,
         userPrompt: userPrompt,
+        onStreamChunk: (partial) {
+          if (partial.isEmpty) return;
+          _localDb.chatMessagesBox.put(
+            replyId,
+            LocalChatMessage(
+              messageId: replyId,
+              roomId: 'ai_coach',
+              text: partial,
+              senderId: 'cortex',
+              createdAt: createdAtIso,
+              type: 'text',
+              isPending: true,
+            ),
+          );
+          _notifyLocalChange(userId);
+        },
       );
 
-      final now = DateTime.now();
-      final replyId = 'cortex_${now.millisecondsSinceEpoch}';
       final cortexMsg = LocalChatMessage(
         messageId: replyId,
         roomId: 'ai_coach',
         text: res.reply,
         senderId: 'cortex',
-        createdAt: now.toIso8601String(),
+        createdAt: createdAtIso,
         type: 'text',
         isPending: false,
       );
@@ -532,50 +695,6 @@ class SupabaseChatRepository implements ChatRepository {
   }
 
   @override
-  Future<bool> sendSmsMessage({
-    required String threadId,
-    required String recipient,
-    required String recipientName,
-    required String text,
-  }) async {
-    final now = DateTime.now();
-    final tempId = 'sms_${now.millisecondsSinceEpoch}';
-
-    // 1. Immediately store the outgoing message locally so it displays in ChatScreen
-    final localMsg = LocalChatMessage(
-      messageId: tempId,
-      roomId: threadId,
-      text: text,
-      senderId: 'me',
-      createdAt: now.toIso8601String(),
-      type: 'sms',
-      isPending: false,
-    );
-    await _localDb.chatMessagesBox.put(tempId, localMsg);
-
-    // 2. Persist the room locally so it appears in the Conversations list
-    final displayName = recipientName.isNotEmpty ? recipientName : recipient;
-    await _localDb.chatRoomsBox.put(
-      threadId,
-      LocalChatRoom(
-        roomId: threadId,
-        name: displayName,
-        lastMessageText: text,
-        lastMessageTime: _formatMessageTime(now.toIso8601String()),
-        unreadCount: 0,
-        isAiCoach: false,
-      ),
-    );
-
-    // 3. Dispatch the real SMS using SmsService (background cellular first, fallback if OS restricts)
-    return await SmsService().sendSingleSms(
-      recipient: recipient,
-      message: text,
-      allowExternalAppFallback: true,
-    );
-  }
-
-  @override
   Future<String> getOrCreateRoomForUser(String otherUserId) async {
     final currentUserId = _supabase.auth.currentUser?.id;
     if (currentUserId == null || otherUserId.isEmpty) {
@@ -604,9 +723,18 @@ class SupabaseChatRepository implements ChatRepository {
           .whereType<String>()
           .toSet();
 
-      final sharedRoomId = myRoomIds.intersection(otherRoomIds).firstOrNull;
-      if (sharedRoomId != null) {
-        return sharedRoomId;
+      final sharedCandidates = myRoomIds.intersection(otherRoomIds).toList();
+      if (sharedCandidates.isNotEmpty) {
+        final dmRoom = await _supabase
+            .from('chat_rooms')
+            .select('id')
+            .inFilter('id', sharedCandidates)
+            .eq('isGroup', false)
+            .limit(1)
+            .maybeSingle();
+        if (dmRoom != null && dmRoom['id'] != null) {
+          return dmRoom['id'] as String;
+        }
       }
 
       // 2. Query target user details for the room name/avatar
@@ -631,6 +759,7 @@ class SupabaseChatRepository implements ChatRepository {
             'name': otherName,
             'avatarUrl': otherAvatar,
             'isGroup': false,
+            'room_type': 'dm',
           })
           .select()
           .single();
@@ -660,6 +789,84 @@ class SupabaseChatRepository implements ChatRepository {
     } catch (e) {
       debugPrint('[ChatRepository] getOrCreateRoomForUser error: $e');
       return otherUserId;
+    }
+  }
+
+  @override
+  Future<String> getOrCreateContextRoom({
+    required String contextId,
+    required String title,
+    required String roomType,
+  }) async {
+    final currentUserId = _supabase.auth.currentUser?.id;
+    final localRoomId = '${roomType}_$contextId';
+
+    if (!_localDb.chatRoomsBox.containsKey(localRoomId)) {
+      await _localDb.chatRoomsBox.put(
+        localRoomId,
+        LocalChatRoom(
+          roomId: localRoomId,
+          name: title,
+          lastMessageText: '',
+          lastMessageTime: 'Now',
+          unreadCount: 0,
+          isAiCoach: false,
+          roomType: roomType,
+        ),
+      );
+    }
+
+    if (currentUserId == null) return localRoomId;
+
+    try {
+      final existing = await _supabase
+          .from('chat_rooms')
+          .select('id')
+          .eq('handle', localRoomId)
+          .maybeSingle();
+
+      final String roomId;
+      if (existing != null && existing['id'] != null) {
+        roomId = existing['id'] as String;
+      } else {
+        final created = await _supabase
+            .from('chat_rooms')
+            .insert({
+              'name': title,
+              'isGroup': true,
+              'room_type': roomType,
+              'handle': localRoomId,
+              'lastMessageText': '',
+              'lastMessageTime': DateTime.now().toIso8601String(),
+            })
+            .select('id')
+            .single();
+        roomId = created['id'] as String;
+      }
+
+      await _supabase.from('chat_participants').upsert(
+        {'roomId': roomId, 'userId': currentUserId},
+        onConflict: 'roomId,userId',
+      );
+
+      await _localDb.chatRoomsBox.delete(localRoomId);
+      await _localDb.chatRoomsBox.put(
+        roomId,
+        LocalChatRoom(
+          roomId: roomId,
+          name: title,
+          lastMessageText: '',
+          lastMessageTime: 'Now',
+          unreadCount: 0,
+          isAiCoach: false,
+          roomType: roomType,
+        ),
+      );
+
+      return roomId;
+    } catch (e) {
+      debugPrint('[ChatRepository] getOrCreateContextRoom notice: $e');
+      return localRoomId;
     }
   }
 
@@ -786,6 +993,7 @@ class SupabaseChatRepository implements ChatRepository {
         lastMessageTime: timeStr,
         unreadCount: 0,
         isAiCoach: false,
+        roomType: 'channel',
       ),
     );
 
@@ -798,6 +1006,9 @@ class SupabaseChatRepository implements ChatRepository {
             'name': name,
             'avatarUrl': avatarUrl,
             'isGroup': false,
+            'room_type': 'channel',
+            'handle': handle,
+            'description': description,
             'lastMessageText': 'Channel created',
             'lastMessageTime': now.toIso8601String(),
           })
@@ -821,6 +1032,7 @@ class SupabaseChatRepository implements ChatRepository {
           lastMessageTime: timeStr,
           unreadCount: 0,
           isAiCoach: false,
+          roomType: 'channel',
         ),
       );
 
@@ -1003,13 +1215,82 @@ class SupabaseChatRepository implements ChatRepository {
     await getOrCreateRoomForUser(otherUserId);
   }
 
+  Future<void> _updateMessageMetadata(
+    String messageId,
+    Map<String, dynamic> Function(Map<String, dynamic> current) updater,
+  ) async {
+    final existing = _localDb.chatMessagesBox.get(messageId);
+    if (existing == null) return;
+    Map<String, dynamic> currentMeta = {};
+    if (existing.metadataJson != null && existing.metadataJson!.isNotEmpty) {
+      try {
+        currentMeta = Map<String, dynamic>.from(
+          jsonDecode(existing.metadataJson!) as Map,
+        );
+      } catch (_) {}
+    }
+    final nextMeta = updater(currentMeta);
+    final encoded = jsonEncode(nextMeta);
+    await _localDb.chatMessagesBox.put(
+      messageId,
+      LocalChatMessage(
+        messageId: existing.messageId,
+        roomId: existing.roomId,
+        text: existing.text,
+        senderId: existing.senderId,
+        createdAt: existing.createdAt,
+        type: existing.type,
+        isPending: existing.isPending,
+        mediaUrl: existing.mediaUrl,
+        fileName: existing.fileName,
+        fileSize: existing.fileSize,
+        linkTitle: existing.linkTitle,
+        linkSubtitle: existing.linkSubtitle,
+        linkTargetRoute: existing.linkTargetRoute,
+        metadataJson: encoded,
+      ),
+    );
+    final userId = _supabase.auth.currentUser?.id ?? 'me';
+    _notifyLocalChange(userId);
+    if (userId != 'me') {
+      try {
+        await _supabase
+            .from('chat_messages')
+            .update({'metadata': nextMeta})
+            .eq('id', messageId);
+      } catch (_) {}
+    }
+  }
+
   @override
   Future<void> toggleReaction({
     required String threadId,
     required String messageId,
     required String emoji,
   }) async {
-    // Reactions synced live via Supabase chat_messages
+    await _updateMessageMetadata(messageId, (meta) {
+      final list = List<Map<String, dynamic>>.from(
+        (meta['reactions'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map)),
+      );
+      final idx = list.indexWhere((r) => r['emoji'] == emoji);
+      if (idx == -1) {
+        list.add({'emoji': emoji, 'count': 1, 'isReactedByMe': true});
+      } else {
+        final reacted = list[idx]['isReactedByMe'] == true;
+        final count = (list[idx]['count'] as num?)?.toInt() ?? 1;
+        if (reacted) {
+          if (count <= 1) {
+            list.removeAt(idx);
+          } else {
+            list[idx] = {'emoji': emoji, 'count': count - 1, 'isReactedByMe': false};
+          }
+        } else {
+          list[idx] = {'emoji': emoji, 'count': count + 1, 'isReactedByMe': true};
+        }
+      }
+      return {...meta, 'reactions': list};
+    });
   }
 
   @override
@@ -1018,7 +1299,32 @@ class SupabaseChatRepository implements ChatRepository {
     required String messageId,
     required String optionId,
   }) async {
-    // Poll voting synced live via edge functions
+    await _updateMessageMetadata(messageId, (meta) {
+      final rawPoll = meta['pollData'];
+      if (rawPoll is! Map) return meta;
+      final poll = Map<String, dynamic>.from(rawPoll);
+      final options = List<Map<String, dynamic>>.from(
+        (poll['options'] as List<dynamic>? ?? [])
+            .map((e) => Map<String, dynamic>.from(e as Map)),
+      );
+      for (var i = 0; i < options.length; i++) {
+        final opt = options[i];
+        final isTarget = opt['id'] == optionId;
+        final wasVoted = opt['isVotedByMe'] == true;
+        final votes = (opt['votes'] as num?)?.toInt() ?? 0;
+        if (isTarget && !wasVoted) {
+          options[i] = {...opt, 'votes': votes + 1, 'isVotedByMe': true};
+        } else if (!isTarget && wasVoted && poll['isMultipleChoice'] != true) {
+          options[i] = {
+            ...opt,
+            'votes': votes > 0 ? votes - 1 : 0,
+            'isVotedByMe': false,
+          };
+        }
+      }
+      poll['options'] = options;
+      return {...meta, 'pollData': poll};
+    });
   }
 
   @override
@@ -1026,8 +1332,10 @@ class SupabaseChatRepository implements ChatRepository {
     required String threadId,
     required String messageId,
   }) async {
-    final userId = _supabase.auth.currentUser?.id ?? 'me';
-    _notifyLocalChange(userId);
+    await _updateMessageMetadata(messageId, (meta) {
+      final currentlyPinned = meta['isPinned'] == true;
+      return {...meta, 'isPinned': !currentlyPinned};
+    });
   }
 
   @override

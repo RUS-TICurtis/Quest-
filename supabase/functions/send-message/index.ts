@@ -10,10 +10,28 @@ serve(async (req) => {
   try {
     const anonClient = getSupabaseClient(req);
     const user = await verifyAuth(req, anonClient);
+    if (user.is_anonymous) {
+      return new Response(JSON.stringify({ error: 'Sign in required to send messages' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
     const userId = user.id;
 
     const body = await req.json();
-    const { roomId, text, type = 'text', time } = body;
+    const {
+      roomId,
+      text,
+      type = 'text',
+      time,
+      media_url,
+      file_name,
+      file_size,
+      linkTitle,
+      linkSubtitle,
+      linkTargetRoute,
+      metadata,
+    } = body;
 
     if (!roomId || !text) {
       return new Response(JSON.stringify({ error: 'Missing roomId or text' }), {
@@ -23,6 +41,22 @@ serve(async (req) => {
     }
 
     const admin = getSupabaseAdmin();
+
+    // Verify caller is a participant of roomId
+    const { data: membership } = await admin
+      .from('chat_participants')
+      .select('userId')
+      .eq('roomId', roomId)
+      .eq('userId', userId)
+      .maybeSingle();
+
+    if (!membership) {
+      return new Response(JSON.stringify({ error: 'Forbidden: not a participant in this room' }), {
+        status: 403,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
     const messageTime = time || new Date().toISOString();
 
     // 1. Insert message
@@ -35,6 +69,13 @@ serve(async (req) => {
         time: messageTime,
         type,
         status: 'sent',
+        ...(media_url !== undefined ? { media_url } : {}),
+        ...(file_name !== undefined ? { file_name } : {}),
+        ...(file_size !== undefined ? { file_size } : {}),
+        ...(linkTitle !== undefined ? { linkTitle } : {}),
+        ...(linkSubtitle !== undefined ? { linkSubtitle } : {}),
+        ...(linkTargetRoute !== undefined ? { linkTargetRoute } : {}),
+        ...(metadata !== undefined ? { metadata } : {}),
       })
       .select()
       .single();

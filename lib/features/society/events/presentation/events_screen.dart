@@ -421,6 +421,10 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           ],
         ),
       ),
-    );
+    ).whenComplete(() {
+      titleCtrl.dispose();
+      locCtrl.dispose();
+      timeCtrl.dispose();
+    });
   }
 }

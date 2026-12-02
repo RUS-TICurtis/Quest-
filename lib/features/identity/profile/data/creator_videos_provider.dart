@@ -21,9 +21,9 @@ class CreatorVideosNotifier extends AsyncNotifier<List<CreatorVideo>> {
     if (currentUserId != null && currentUserId.isNotEmpty) {
       try {
         final res = await client
-            .from('creator_videos')
+            .from('videos')
             .select('*, profiles(username, avatar_url)')
-            .eq('creator_id', currentUserId)
+            .eq('user_id', currentUserId)
             .order('created_at', ascending: false)
             .limit(50);
 
@@ -38,30 +38,7 @@ class CreatorVideosNotifier extends AsyncNotifier<List<CreatorVideo>> {
           }).toList();
         }
       } catch (e) {
-        debugPrint('[CreatorVideosProvider] creator_videos query notice: $e');
-
-        // Fallback to unified 'videos' table
-        try {
-          final res2 = await client
-              .from('videos')
-              .select('*, profiles(username, avatar_url)')
-              .or('creator_id.eq.$currentUserId,user_id.eq.$currentUserId')
-              .order('created_at', ascending: false)
-              .limit(50);
-
-          if (res2.isNotEmpty) {
-            videos = (res2 as List).map((row) {
-              final profile = row['profiles'] as Map<String, dynamic>?;
-              if (profile != null) {
-                row['creator_username'] = profile['username'];
-                row['creator_avatar_url'] = profile['avatar_url'];
-              }
-              return CreatorVideo.fromJson(row as Map<String, dynamic>);
-            }).toList();
-          }
-        } catch (e2) {
-          debugPrint('[CreatorVideosProvider] videos fallback notice: $e2');
-        }
+        debugPrint('[CreatorVideosProvider] videos query notice: $e');
       }
     }
 
@@ -138,7 +115,8 @@ class CreatorVideosNotifier extends AsyncNotifier<List<CreatorVideo>> {
       return true;
     } catch (e) {
       debugPrint('[CreatorVideosProvider] Error updating video metadata: $e');
-      return true; // Optimistic update remains visible
+      state = AsyncData(current);
+      return false;
     }
   }
 
@@ -164,7 +142,8 @@ class CreatorVideosNotifier extends AsyncNotifier<List<CreatorVideo>> {
       return true;
     } catch (e) {
       debugPrint('[CreatorVideosProvider] Error updating video visibility: $e');
-      return true;
+      state = AsyncData(current);
+      return false;
     }
   }
 
@@ -180,11 +159,10 @@ class CreatorVideosNotifier extends AsyncNotifier<List<CreatorVideo>> {
       try {
         await client.functions.invoke(
           'delete-experience',
-          body: {'experience_id': videoId},
+          body: {'id': videoId},
         );
       } catch (_) {
         // Direct DB deletion fallback
-        await client.from('creator_videos').delete().eq('id', videoId);
         await client.from('videos').delete().eq('id', videoId);
       }
       return true;

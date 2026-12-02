@@ -14,11 +14,13 @@ import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:quest/shared/widgets/in_app_share_sheet.dart';
 
 class _UserStoryGroup {
+  final String? authorId;
   final String authorName;
   final String? authorAvatar;
   final List<sp.StoryItem> stories;
 
   _UserStoryGroup({
+    this.authorId,
     required this.authorName,
     this.authorAvatar,
     required this.stories,
@@ -76,6 +78,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
     for (var story in allStories) {
       if (!grouped.containsKey(story.authorName)) {
         grouped[story.authorName] = _UserStoryGroup(
+          authorId: story.authorId,
           authorName: story.authorName,
           authorAvatar: story.authorAvatar,
           stories: [],
@@ -224,6 +227,11 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                     setState(() {
                       _currentStoryIndex = idx;
                     });
+                    if (idx < group.stories.length) {
+                      ref
+                          .read(sp.storiesProvider.notifier)
+                          .markAsSeen(group.stories[idx].id);
+                    }
                   }
                 },
                 onComplete: _onStoryComplete,
@@ -244,7 +252,9 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                         onTap: () {
                           HapticFeedback.lightImpact();
                           Navigator.pop(context);
-                          context.push('/profile/${group.authorName}');
+                          if (group.authorId != null && group.authorId!.isNotEmpty) {
+                            context.push('/profile/${group.authorId}');
+                          }
                         },
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -415,21 +425,31 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                         return Padding(
                           padding: const EdgeInsets.only(left: 4),
                           child: GestureDetector(
-                            onTap: () {
+                            onTap: () async {
                               HapticFeedback.lightImpact();
-                              ref.read(chatProvider.notifier).sendMessage(
-                                threadId: group.authorName,
-                                text: 'Reacted $emoji to story: "${currentAppStory.caption}"',
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    'Sent $emoji to @${group.authorName}!',
+                              final targetId = group.authorId;
+                              if (targetId != null && targetId.isNotEmpty) {
+                                final roomId = await ref
+                                    .read(chatProvider.notifier)
+                                    .getOrCreateRoomForUser(targetId);
+                                if (roomId.isNotEmpty) {
+                                  await ref.read(chatProvider.notifier).sendMessage(
+                                    threadId: roomId,
+                                    text: 'Reacted $emoji to story: "${currentAppStory.caption}"',
+                                  );
+                                }
+                              }
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      'Sent $emoji to @${group.authorName}!',
+                                    ),
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 1),
                                   ),
-                                  behavior: SnackBarBehavior.floating,
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
+                                );
+                              }
                             },
                             child: Container(
                               padding: const EdgeInsets.all(7),
@@ -533,16 +553,26 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                 const SizedBox(width: 8),
                 IconButton(
                   icon: const Icon(Icons.send_rounded, color: Color(0xFF2AABEE)),
-                  onPressed: () {
+                  onPressed: () async {
                     final text = textCtrl.text.trim();
                     if (text.isNotEmpty) {
                       Navigator.pop(sheetCtx);
                       Navigator.pop(context); // Close story viewer
-                      ref.read(chatProvider.notifier).sendMessage(
-                            threadId: group.authorName,
-                            text: 'Replying to story: "$text"',
-                          );
-                      context.push('/connect/${group.authorName}');
+                      final targetId = group.authorId;
+                      if (targetId != null && targetId.isNotEmpty) {
+                        final roomId = await ref
+                            .read(chatProvider.notifier)
+                            .getOrCreateRoomForUser(targetId);
+                        if (roomId.isNotEmpty) {
+                          await ref.read(chatProvider.notifier).sendMessage(
+                                threadId: roomId,
+                                text: 'Replying to story: "$text"',
+                              );
+                        }
+                        if (context.mounted) {
+                          context.push('/connect/dm/$targetId');
+                        }
+                      }
                     }
                   },
                 ),

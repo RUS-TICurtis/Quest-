@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Quest needs camera access to capture videos and photos for experiences and stories.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Quest needs microphone access to record audio in videos and participate in live stage rooms.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Quest needs photo library access to upload photos and videos to your experiences and profile.</string>
 </dict>
 </plist>

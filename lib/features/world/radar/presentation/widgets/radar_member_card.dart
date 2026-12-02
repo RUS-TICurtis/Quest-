@@ -151,7 +151,8 @@ class RadarMemberCard extends StatelessWidget {
                   ),
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    context.push('/connect/${member.id}');
+                    final encodedName = Uri.encodeComponent(member.name);
+                    context.push('/connect/dm/${member.id}?name=$encodedName');
                   },
                 ),
               ),

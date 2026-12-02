@@ -47,7 +47,26 @@ class _StageScreenState extends ConsumerState<StageScreen>
       return Scaffold(
         backgroundColor: context.colors.background,
         body: Center(
-          child: CircularProgressIndicator(color: context.colors.questBlue),
+          child: stageStateAsync.hasError
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.error_outline,
+                        color: context.colors.crimson, size: 42),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Could not load stage room',
+                      style: TextStyle(color: context.colors.textPrimary),
+                    ),
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () =>
+                          ref.invalidate(stageProvider(widget.stageId)),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                )
+              : CircularProgressIndicator(color: context.colors.questBlue),
         ),
       );
     }

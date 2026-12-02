@@ -164,14 +164,37 @@ class MediaServiceGateway {
       );
     }
 
-    switch (purpose) {
-      case MediaPurpose.feed:
-      case MediaPurpose.chat:
-      case MediaPurpose.profile:
-        return await _cloudinaryService.uploadMedia(
-          fileToUpload,
-          isVideo: false,
-        );
+    try {
+      final cloudUrl = await _cloudinaryService.uploadMedia(
+        fileToUpload,
+        isVideo: false,
+      );
+      if (cloudUrl != null) return cloudUrl;
+
+      // Fallback to Supabase Storage 'gallery' bucket
+      try {
+        final supabase = Supabase.instance.client;
+        final fileName =
+            'uploads/img_${DateTime.now().millisecondsSinceEpoch}.jpg';
+        await supabase.storage.from('gallery').upload(
+              fileName,
+              fileToUpload,
+              fileOptions:
+                  const FileOptions(contentType: 'image/jpeg', upsert: true),
+            );
+        return supabase.storage.from('gallery').getPublicUrl(fileName);
+      } catch (e) {
+        debugPrint('[MediaGateway] Supabase storage fallback error: $e');
+        return null;
+      }
+    } finally {
+      if (compressedFile != null && compressedFile.path != file.path) {
+        try {
+          if (await compressedFile.exists()) {
+            await compressedFile.delete();
+          }
+        } catch (_) {}
+      }
     }
   }
 

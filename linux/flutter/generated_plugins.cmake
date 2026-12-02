@@ -6,7 +6,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   emoji_picker_flutter
   file_selector_linux
   gtk
-  record_linux
   url_launcher_linux
 )
 

@@ -13,7 +13,7 @@ serve(async (req) => {
     const userId = user.id;
 
     const body = await req.json();
-    const { id } = body;
+    const id = body.id ?? body.experience_id;
 
     if (!id) {
       return new Response(JSON.stringify({ error: 'Missing experience id' }), {
@@ -24,18 +24,19 @@ serve(async (req) => {
 
     const admin = getSupabaseAdmin();
 
-    // 1. Delete from unified videos table if present
+    // 1. Delete from unified videos table if owned by user
     await admin
       .from('videos')
       .delete()
       .eq('id', id)
       .eq('user_id', userId);
 
-    // 2. Delete from legacy stories table if present
+    // 2. Delete from legacy stories table if owned by user
     await admin
       .from('stories')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .eq('user_id', userId);
 
     return new Response(JSON.stringify({ success: true }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },

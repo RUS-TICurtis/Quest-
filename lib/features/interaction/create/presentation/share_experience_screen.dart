@@ -16,6 +16,7 @@ import 'package:quest/features/interaction/home/data/stories_provider.dart';
 import 'package:quest/shared/models/creator_video.dart';
 import 'package:quest/features/interaction/feed/data/feed_provider.dart';
 import 'package:quest/features/society/communities/data/communities_provider.dart';
+import 'package:quest/features/society/communities/data/community_posts_provider.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 import 'package:quest/features/identity/profile/data/creator_videos_provider.dart';
 import 'package:quest/features/interaction/create/presentation/widgets/community_picker_sheet.dart';
@@ -599,6 +600,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                 'mux_playback_id': muxPlaybackId,
                                 'mux_asset_id': muxAssetId,
                                 'caption': _captionController.text.trim(),
+                                'is_muted': _effectivePayload.isMuted,
                                 'destinations': destinations,
                                 'community_id': _shareToCommunities
                                     ? _selectedCommunity?.id
@@ -795,8 +797,21 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                             });
                           }
 
+                          // Invalidate community posts if shared to a community
+                          if (_shareToCommunities && _selectedCommunity != null) {
+                            ref.invalidate(communityPostsProvider(_selectedCommunity!.id));
+                          }
+
                           if (context.mounted) {
-                            context.go('/feed');
+                            if (_shareToFeed) {
+                              context.go('/feed');
+                            } else if (_shareToStory) {
+                              context.go('/home');
+                            } else if (_shareToCommunities && _selectedCommunity != null) {
+                              context.go('/communities/${_selectedCommunity!.id}');
+                            } else {
+                              context.go('/feed');
+                            }
                           }
                         } catch (e) {
                           await AppNotificationService().showUploadFailed();

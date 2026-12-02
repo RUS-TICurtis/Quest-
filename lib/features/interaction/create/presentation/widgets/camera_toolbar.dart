@@ -9,13 +9,11 @@ class CameraToolbar extends StatelessWidget {
   final VoidCallback onCycleTimer;
   final int maxRecordingSeconds;
   final VoidCallback onToggleDuration;
-  final VoidCallback onShowEffects;
   final String aspectRatioLabel;
   final bool isAspectRatioDefault;
   final VoidCallback onCycleAspectRatio;
   final double currentZoom;
   final VoidCallback onCycleZoom;
-  final VoidCallback onPortraitRetouch;
   final bool isToolbarExpanded;
   final VoidCallback onToggleToolbarExpanded;
   final FlashMode flashMode;
@@ -28,13 +26,11 @@ class CameraToolbar extends StatelessWidget {
     required this.onCycleTimer,
     required this.maxRecordingSeconds,
     required this.onToggleDuration,
-    required this.onShowEffects,
     required this.aspectRatioLabel,
     required this.isAspectRatioDefault,
     required this.onCycleAspectRatio,
     required this.currentZoom,
     required this.onCycleZoom,
-    required this.onPortraitRetouch,
     required this.isToolbarExpanded,
     required this.onToggleToolbarExpanded,
     required this.flashMode,
@@ -99,14 +95,6 @@ class CameraToolbar extends StatelessWidget {
           ),
           const SizedBox(height: 14),
 
-          // Filters / Sparkle
-          _buildToolbarIcon(
-            icon: Icons.auto_fix_high,
-            onTap: onShowEffects,
-            tooltip: 'Filters',
-          ),
-          const SizedBox(height: 14),
-
           // Aspect Ratio Picker Toggle (4:5 default, 9:16, 1:1, Full)
           GestureDetector(
             onTap: onCycleAspectRatio,
@@ -160,14 +148,6 @@ class CameraToolbar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 14),
-
-          // Portrait / Retouch
-          _buildToolbarIcon(
-            icon: Icons.portrait_outlined,
-            onTap: onPortraitRetouch,
-            tooltip: 'Portrait Retouch',
           ),
           const SizedBox(height: 10),
 

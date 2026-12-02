@@ -1,4 +1,5 @@
 import 'package:quest/core/theme/app_colors.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -346,7 +347,8 @@ class CommunityDetailScreen extends ConsumerWidget {
                 label: Text('Community Chat'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  context.push('/connect/${community.id}');
+                  final encodedName = Uri.encodeComponent(community.name);
+                  context.push('/connect/context/${community.id}?type=community&name=$encodedName');
                 },
               ),
             ),
@@ -356,11 +358,17 @@ class CommunityDetailScreen extends ConsumerWidget {
               label: Text('Share'),
               onPressed: () {
                 HapticFeedback.lightImpact();
+                Clipboard.setData(
+                  ClipboardData(
+                    text: 'https://qwst.run/communities/${community.id}',
+                  ),
+                );
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    backgroundColor: AppColors.surface,
+                    backgroundColor: context.colors.surface,
                     content: Text(
                       'Community invite link copied for ${community.name}!',
+                      style: TextStyle(color: context.colors.textPrimary),
                     ),
                   ),
                 );

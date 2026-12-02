@@ -44,44 +44,7 @@ class ContactItemTile extends StatelessWidget {
       onTap: () {
         HapticFeedback.lightImpact();
         final encodedName = Uri.encodeComponent(displayName);
-        final encodedAvatar =
-            avatarUrl != null ? Uri.encodeComponent(avatarUrl) : '';
-        context.push('/connect/$uid?name=$encodedName&avatar=$encodedAvatar');
-      },
-    );
-  }
-
-  factory ContactItemTile.forDeviceContact({
-    required BuildContext context,
-    required dynamic contact,
-    required Color avatarBgColor,
-  }) {
-    final displayName = contact.displayName ?? 'Contact';
-    String phone = '';
-    try {
-      final phones = contact.phones;
-      if (phones != null && phones.isNotEmpty) {
-        phone = phones.first.number ?? '';
-      }
-    } catch (_) {}
-    final cleanPhone = phone.replaceAll(RegExp(r'[^\d+]'), '');
-
-    return ContactItemTile(
-      title: displayName,
-      subtitle: phone.isNotEmpty ? phone : 'last seen recently',
-      avatarUrl: null,
-      avatarBgColor: avatarBgColor,
-      onTap: () {
-        HapticFeedback.lightImpact();
-        if (cleanPhone.isNotEmpty) {
-          final encodedName = Uri.encodeComponent(displayName);
-          final encodedPhone = Uri.encodeComponent(cleanPhone);
-          context.push('/connect/sms_$cleanPhone?name=$encodedName&phone=$encodedPhone');
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Contact has no valid phone number')),
-          );
-        }
+        context.push('/connect/dm/$uid?name=$encodedName');
       },
     );
   }

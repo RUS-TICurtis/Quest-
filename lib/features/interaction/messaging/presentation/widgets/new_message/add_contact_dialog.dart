@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 
 class AddContactDialog extends StatefulWidget {
@@ -19,6 +20,7 @@ class AddContactDialog extends StatefulWidget {
 
 class _AddContactDialogState extends State<AddContactDialog> {
   final TextEditingController _controller = TextEditingController();
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -26,20 +28,59 @@ class _AddContactDialogState extends State<AddContactDialog> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
     final raw = _controller.text.trim();
     if (raw.isEmpty) return;
 
-    Navigator.pop(context);
-    HapticFeedback.lightImpact();
+    setState(() => _isSubmitting = true);
+    try {
+      final isUuid = RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+      ).hasMatch(raw);
 
-    final cleanPhone = raw.replaceAll(RegExp(r'[^\d+]'), '');
-    if (cleanPhone.length >= 7) {
-      final encodedPhone = Uri.encodeComponent(cleanPhone);
-      context.push('/connect/sms_$cleanPhone?name=$encodedPhone&phone=$encodedPhone');
-    } else {
-      final handle = raw.startsWith('@') ? raw.substring(1) : raw;
-      context.push('/connect/$handle');
+      String? resolvedUserId;
+      String? resolvedName;
+
+      if (isUuid) {
+        resolvedUserId = raw;
+      } else {
+        final handle = raw.startsWith('@') ? raw.substring(1) : raw;
+        final profile = await Supabase.instance.client
+            .from('profiles')
+            .select('id, name, username')
+            .eq('username', handle)
+            .maybeSingle();
+
+        if (profile != null) {
+          resolvedUserId = profile['id'] as String?;
+          resolvedName = (profile['name'] as String?) ?? (profile['username'] as String?);
+        }
+      }
+
+      if (!mounted) return;
+
+      if (resolvedUserId == null || resolvedUserId.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Quest user not found. Enter a valid @username or user id.')),
+        );
+        return;
+      }
+
+      Navigator.pop(context);
+      HapticFeedback.lightImpact();
+
+      final encodedName = Uri.encodeComponent(resolvedName ?? raw);
+      context.push('/connect/dm/$resolvedUserId?name=$encodedName');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to start chat right now. Please try again.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
     }
   }
 
@@ -63,7 +104,7 @@ class _AddContactDialogState extends State<AddContactDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Enter a phone number or Quest username to initiate a conversation:',
+            'Enter a Quest @username or user id to initiate a conversation:',
             style: TextStyle(color: colors.textMuted, fontSize: 13.5),
           ),
           const SizedBox(height: 14),
@@ -74,7 +115,7 @@ class _AddContactDialogState extends State<AddContactDialog> {
             autofocus: true,
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
-              hintText: 'e.g. +1234567890 or @handle',
+              hintText: 'e.g. @handle or a user id',
               hintStyle: TextStyle(color: colors.textMuted, fontSize: 13.5),
               filled: true,
               fillColor: colors.background,
@@ -107,8 +148,8 @@ class _AddContactDialogState extends State<AddContactDialog> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
             elevation: 0,
           ),
-          onPressed: _submit,
-          child: const Text('Message'),
+          onPressed: _isSubmitting ? null : _submit,
+          child: Text(_isSubmitting ? 'Checking...' : 'Message'),
         ),
       ],
     );

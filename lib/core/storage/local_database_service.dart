@@ -67,10 +67,18 @@ class LocalDatabaseService {
 
   // ── Feed helpers ──────────────────────────────────────────────────────────
 
-  /// Cache a batch of feed videos. Keyed by videoId.
+  /// Cache a batch of feed videos. Keyed by videoId, capped at 100 entries.
   Future<void> cacheFeedVideos(List<CachedFeedVideo> videos) async {
     for (final v in videos) {
       await feedVideoBox.put(v.videoId, v);
+    }
+    if (feedVideoBox.length > 100) {
+      final sorted = feedVideoBox.values.toList()
+        ..sort((a, b) => a.cachedAt.compareTo(b.cachedAt));
+      final excess = feedVideoBox.length - 100;
+      for (int i = 0; i < excess; i++) {
+        await feedVideoBox.delete(sorted[i].videoId);
+      }
     }
   }
 

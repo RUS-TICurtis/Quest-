@@ -3,12 +3,10 @@ import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 
 class EditBottomBar extends StatelessWidget {
-  final VoidCallback onSave;
   final VoidCallback onNext;
 
   const EditBottomBar({
     super.key,
-    required this.onSave,
     required this.onNext,
   });
 
@@ -20,30 +18,8 @@ class EditBottomBar extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            // Quick Save / Download
-            Container(
-              width: 44,
-              height: 44,
-              decoration: const BoxDecoration(
-                color: Colors.black45,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: const Icon(
-                  Icons.file_download_outlined,
-                  color: Colors.white,
-                  size: 22,
-                ),
-                tooltip: 'Save to device',
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  onSave();
-                },
-              ),
-            ),
-
             // Snapchat-Style "Send To" / "Next" Floating Pill
             ElevatedButton(
               style: ElevatedButton.styleFrom(

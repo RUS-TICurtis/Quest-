@@ -135,42 +135,26 @@ class QuestStageAudioService implements StageAudioService {
   }) async {
     final client = supabaseClient;
     if (client == null) return null;
-    try {
-      final response = await client.functions.invoke(
-        'stage-token',
-        body: {
-          'stage_id': stageId,
-          'role': isSpeaker ? 'speaker' : 'audience',
-          'uid': userId,
-        },
-      );
-      if (response.status == 200 && response.data is Map<String, dynamic>) {
-        return response.data as Map<String, dynamic>;
-      }
-    } catch (err) {
-      debugPrint('[StageAudioService] Token fetch fallback: $err');
+    final response = await client.functions.invoke(
+      'stage-token',
+      body: {
+        'stage_id': stageId,
+        'role': isSpeaker ? 'speaker' : 'audience',
+        'uid': userId,
+      },
+    );
+    if (response.status == 200 && response.data is Map<String, dynamic>) {
+      return response.data as Map<String, dynamic>;
     }
-    return null;
+    throw Exception('Stage token request failed (${response.status})');
   }
 
   void _startAudioMonitoring() {
     _volumeSimulationTimer?.cancel();
-    // Emits periodic volume levels for active speakers in the room
-    _volumeSimulationTimer = Timer.periodic(
-      const Duration(milliseconds: 300),
-      (timer) {
-        if (_connectionState != AudioConnectionState.connected) return;
-
-        final levels = <String, double>{};
-        if (_currentUserId != null && _isSpeaker && !_isMicrophoneMuted) {
-          levels[_currentUserId!] = 0.6 + (DateTime.now().millisecond % 40) / 100.0;
-        }
-
-        if (!_volumeLevelsController.isClosed) {
-          _volumeLevelsController.add(levels);
-        }
-      },
-    );
+    // Emit empty volume levels when no native RTC SDK is attached.
+    if (!_volumeLevelsController.isClosed) {
+      _volumeLevelsController.add(const {});
+    }
   }
 
   void _triggerAutoReconnect() {

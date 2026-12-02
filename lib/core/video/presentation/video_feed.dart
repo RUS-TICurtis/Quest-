@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/video/feed_video_pool.dart';
+import 'package:quest/core/video/tiktok_scroll_physics.dart';
 import 'package:video_player/video_player.dart';
 import 'package:visibility_detector/visibility_detector.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -80,13 +81,16 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
     return Scaffold(
       backgroundColor: Colors.black,
       body: VisibilityDetector(
-        key: const Key('video-feed-visibility'),
+        key: ValueKey('video-feed-visibility-${widget.poolProvider.hashCode}'),
         onVisibilityChanged: (info) {
           pool.setGlobalPause(info.visibleFraction == 0);
         },
         child: PageView.builder(
           controller: _pageController,
           scrollDirection: widget.scrollDirection,
+          physics: widget.scrollDirection == Axis.vertical
+              ? const TikTokScrollPhysics()
+              : null,
           itemCount: itemCount,
           onPageChanged: (index) {
             widget.onPageChanged?.call(index);
@@ -119,33 +123,45 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
                       // Trigger a rebuild to show the play icon
                       setState(() {});
                     },
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Center(
-                          child: AspectRatio(
-                            aspectRatio: controller.value.aspectRatio > 0
-                                ? controller.value.aspectRatio
-                                : 9 / 16,
-                            child: VideoPlayer(controller),
-                          ),
-                        ),
-                        if (!controller.value.isPlaying)
-                          Center(
-                            child: Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.black45,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow,
-                                size: 64,
-                                color: Colors.white,
+                    child: ValueListenableBuilder<VideoPlayerValue>(
+                      valueListenable: controller,
+                      builder: (context, value, _) {
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Center(
+                              child: AspectRatio(
+                                aspectRatio: value.aspectRatio > 0
+                                    ? value.aspectRatio
+                                    : 9 / 16,
+                                child: VideoPlayer(controller),
                               ),
                             ),
-                          ),
-                      ],
+                            if (value.isBuffering)
+                              Center(
+                                child: CircularProgressIndicator(
+                                  color: context.colors.questBlue,
+                                  strokeWidth: 2.5,
+                                ),
+                              )
+                            else if (!value.isPlaying)
+                              Center(
+                                child: Container(
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.black45,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(
+                                    Icons.play_arrow,
+                                    size: 64,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                   )
                 else

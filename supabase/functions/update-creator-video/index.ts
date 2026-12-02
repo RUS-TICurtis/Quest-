@@ -82,8 +82,8 @@ serve(async (req: Request) => {
 
   // ── Step 1: Fetch current record & verify ownership ────────────────────────
   const { data: currentVideo, error: fetchError } = await supabaseAdmin
-    .from("creator_videos")
-    .select("creator_id, status, title, description, tags, spoiler, tmdb_id, tmdb_title, tmdb_type, thumbnail_url")
+    .from("videos")
+    .select("user_id, status, title, description, tags, spoiler, tmdb_id, tmdb_title, tmdb_type, thumbnail_url")
     .eq("id", id)
     .single();
 
@@ -95,7 +95,7 @@ serve(async (req: Request) => {
     );
   }
 
-  if (currentVideo.creator_id !== user.id) {
+  if (currentVideo.user_id !== user.id) {
     return new Response(
       JSON.stringify({ error: "Forbidden: You do not own this video" }),
       { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -123,7 +123,7 @@ serve(async (req: Request) => {
 
     const newStatus = status_action === 'disable' ? 'disabled' : 'approved';
     const { error: toggleError } = await supabaseAdmin
-      .from("creator_videos")
+      .from("videos")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
       .eq("id", id);
 
@@ -180,7 +180,7 @@ serve(async (req: Request) => {
   }
 
   const { data: updatedVideo, error: updateError } = await supabaseAdmin
-    .from("creator_videos")
+    .from("videos")
     .update(updatedPayload)
     .eq("id", id)
     .select()
@@ -194,7 +194,7 @@ serve(async (req: Request) => {
     );
   }
 
-  console.log(`[update-creator-video] Successfully updated creator_videos row: ${id}`);
+  console.log(`[update-creator-video] Successfully updated videos row: ${id}`);
 
   return new Response(
     JSON.stringify({ success: true, video: updatedVideo }),

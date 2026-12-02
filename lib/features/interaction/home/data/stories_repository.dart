@@ -24,6 +24,7 @@ class SupabaseStoriesRepository implements StoriesRepository {
     final cached = _localDb.getValidStories();
     return cached.map((c) => StoryItem(
       id: c.storyId,
+      authorId: c.userId,
       authorName: c.authorName,
       communityName: c.communityName ?? 'Community',
       caption: c.caption ?? '',
@@ -47,19 +48,20 @@ class SupabaseStoriesRepository implements StoriesRepository {
     try {
       final videosData = await _client
           .from('videos')
-          .select('*, profiles(username, full_name, avatar_url)')
+          .select('*, profiles(username, name, avatar_url)')
           .eq('video_type', 'story')
           .order('created_at', ascending: false);
 
       for (var row in videosData) {
         final profile = row['profiles'] as Map<String, dynamic>?;
-        final authorUsername = profile?['username'] ?? profile?['full_name'] ?? 'Explorer';
+        final authorUsername = profile?['username'] ?? profile?['name'] ?? 'Explorer';
         final authorAvatar = profile?['avatar_url'] as String?;
         final videoCreatorId = row['user_id']?.toString();
         final isOwner = currentUserId != null && videoCreatorId == currentUserId;
 
         combined.add(StoryItem(
           id: row['id'].toString(),
+          authorId: videoCreatorId,
           authorName: authorUsername.toString(),
           caption: (row['description'] ?? row['title'] ?? '').toString(),
           videoUrl: row['video_url'] as String?,

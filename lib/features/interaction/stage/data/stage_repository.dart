@@ -52,7 +52,7 @@ class SupabaseStageRepository implements StageRepository {
   /// Returns a cached or newly-subscribed broadcast channel for [stageId].
   RealtimeChannel _getBroadcastChannel(String stageId) {
     return _broadcastChannels.putIfAbsent('stage_$stageId', () {
-      final ch = _supabase.channel('stage_broadcast_$stageId');
+      final ch = _supabase.channel('stage_$stageId');
       ch.subscribe();
       return ch;
     });
@@ -141,6 +141,28 @@ class SupabaseStageRepository implements StageRepository {
 
   @override
   Future<List<StageState>> getActiveStages() async {
+    try {
+      final rows = await _supabase
+          .from('stage_rooms')
+          .select()
+          .eq('is_live', true)
+          .order('created_at', ascending: false)
+          .limit(20);
+      final list = rows as List<dynamic>;
+      if (list.isNotEmpty) {
+        return list.map((r) {
+          final row = r as Map<String, dynamic>;
+          return StageState(
+            stageId: row['id']?.toString() ?? '',
+            title: row['title']?.toString() ?? 'Live Stage',
+            topic: row['topic']?.toString() ?? '',
+            communityName: row['community_name']?.toString() ?? 'Quest',
+            speakers: const [],
+            audience: const [],
+          );
+        }).toList();
+      }
+    } catch (_) {}
     return _stages;
   }
 
@@ -164,11 +186,38 @@ class SupabaseStageRepository implements StageRepository {
       activeReactions: [],
     );
     _stages.insert(0, newStage);
+    try {
+      await _supabase.from('stage_rooms').insert({
+        'id': stageId,
+        'title': title,
+        'topic': topic,
+        'community_name': communityName,
+        'host_id': host.id,
+        'is_live': true,
+      });
+    } catch (_) {}
     return newStage;
   }
 
   @override
   Future<StageState> getStageDetails(String stageId) async {
+    try {
+      final row = await _supabase
+          .from('stage_rooms')
+          .select()
+          .eq('id', stageId)
+          .maybeSingle();
+      if (row != null) {
+        return StageState(
+          stageId: row['id']?.toString() ?? stageId,
+          title: row['title']?.toString() ?? 'Live Stage',
+          topic: row['topic']?.toString() ?? '',
+          communityName: row['community_name']?.toString() ?? 'Quest',
+          speakers: const [],
+          audience: const [],
+        );
+      }
+    } catch (_) {}
     return _stages.firstWhere(
       (s) => s.stageId == stageId || s.stageId == 'stage_$stageId',
       orElse: () => _stages.first.copyWith(stageId: stageId),

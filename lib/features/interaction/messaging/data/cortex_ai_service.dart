@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:quest/core/env/env.dart';
@@ -28,6 +29,7 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
     required List<LocalChatMessage> history,
     required String userPrompt,
     String? userName,
+    void Function(String partialReply)? onStreamChunk,
   }) async {
     final apiKey = Env.geminiApiKey;
     if (apiKey.isEmpty) {
@@ -39,7 +41,7 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
 
     final contents = <Map<String, dynamic>>[];
 
-    // Add recent context (up to 8 recent turns)
+    // Add recent context (up to 8 recent turns), avoiding duplicating the latest user turn.
     final recentHistory = history.length > 8
         ? history.sublist(history.length - 8)
         : history;
@@ -58,16 +60,19 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
       }
     }
 
-    // Append current prompt
-    contents.add({
-      'role': 'user',
-      'parts': [
-        {'text': userPrompt.trim()},
-      ],
-    });
-
-    final url =
-        'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=$apiKey';
+    final trimmedPrompt = userPrompt.trim();
+    final lastEntry = contents.isNotEmpty ? contents.last : null;
+    final alreadyEndsWithPrompt = lastEntry != null &&
+        lastEntry['role'] == 'user' &&
+        (lastEntry['parts'] as List).first['text'] == trimmedPrompt;
+    if (!alreadyEndsWithPrompt && trimmedPrompt.isNotEmpty) {
+      contents.add({
+        'role': 'user',
+        'parts': [
+          {'text': trimmedPrompt},
+        ],
+      });
+    }
 
     final payload = {
       'systemInstruction': {
@@ -83,6 +88,52 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
     };
 
     try {
+      if (onStreamChunk != null) {
+        final streamUrl =
+            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=$apiKey';
+        final response = await _dio.post<ResponseBody>(
+          streamUrl,
+          data: payload,
+          options: Options(
+            headers: {'Content-Type': 'application/json'},
+            responseType: ResponseType.stream,
+          ),
+        );
+
+        final buffer = StringBuffer();
+        var lineCarry = '';
+        await for (final chunk in response.data!.stream) {
+          lineCarry += utf8.decode(chunk, allowMalformed: true);
+          final lines = lineCarry.split('\n');
+          lineCarry = lines.removeLast();
+          for (final rawLine in lines) {
+            final line = rawLine.trim();
+            if (!line.startsWith('data:')) continue;
+            final jsonStr = line.substring(5).trim();
+            if (jsonStr.isEmpty || jsonStr == '[DONE]') continue;
+            try {
+              final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
+              final candidates = decoded['candidates'] as List<dynamic>?;
+              final parts = (candidates?.firstOrNull?['content']
+                  as Map<String, dynamic>?)?['parts'] as List<dynamic>?;
+              final delta = parts?.firstOrNull?['text'] as String?;
+              if (delta != null && delta.isNotEmpty) {
+                buffer.write(delta);
+                onStreamChunk(
+                  buffer.toString().replaceAll(RegExp(r'\[SUGGESTIONS:.*$'), '').trim(),
+                );
+              }
+            } catch (_) {}
+          }
+        }
+        final fullText = buffer.toString().trim();
+        if (fullText.isNotEmpty) {
+          return _parseReplyAndSuggestions(fullText);
+        }
+      }
+
+      final url =
+          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey';
       final response = await _dio.post(
         url,
         data: payload,

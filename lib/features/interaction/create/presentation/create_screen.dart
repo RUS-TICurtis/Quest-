@@ -12,7 +12,6 @@ import 'package:quest/features/interaction/create/data/models/create_submission_
 import 'package:quest/features/interaction/create/presentation/widgets/camera_toolbar.dart';
 import 'package:quest/features/interaction/create/presentation/widgets/camera_top_bar.dart';
 import 'package:quest/features/interaction/create/presentation/widgets/camera_viewfinder.dart';
-import 'package:quest/features/interaction/create/presentation/widgets/effects_picker_sheet.dart';
 import 'package:quest/features/interaction/create/presentation/widgets/sound_picker_sheet.dart';
 import 'package:quest/features/interaction/create/presentation/widgets/text_experience_canvas.dart';
 
@@ -66,9 +65,6 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   Timer? _focusTimer;
   bool _showZoomBadge = false;
   Timer? _zoomBadgeTimer;
-
-  // Filter preset preview selection (0, 1, 2, 3)
-  int _selectedFilterIndex = 0;
 
   // Aspect Ratio selection: 4:5 (default), 9:16, 1:1, Full
   int _selectedAspectRatioIndex = 0; // Default to 4:5 ratio as requested
@@ -611,14 +607,6 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     );
   }
 
-  void _showEffectsSheet() {
-    EffectsPickerSheet.show(
-      context: context,
-      selectedFilterIndex: _selectedFilterIndex,
-      onSelectFilter: (val) => setState(() => _selectedFilterIndex = val),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isTextMode = _selectedOptionIndex == 0;
@@ -674,10 +662,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
             onDismiss: _handleDismiss,
             isRecording: _isRecording,
             recordingText:
-                'REC ${_formatDuration(_recordingDurationSeconds)} / 00:$_maxRecordingSeconds',
+                'REC ${_formatDuration(_recordingDurationSeconds)} / ${_formatDuration(_maxRecordingSeconds)}',
             selectedSoundTitle: _selectedSoundTitle,
             onShowSoundPicker: _showSoundPickerSheet,
-            onShowEffects: _showEffectsSheet,
           ),
 
           // 4. Right Side Vertical Floating Toolbar
@@ -691,21 +678,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                 onCycleTimer: _cycleTimer,
                 maxRecordingSeconds: _maxRecordingSeconds,
                 onToggleDuration: _toggleDuration,
-                onShowEffects: _showEffectsSheet,
                 aspectRatioLabel: _aspectRatios[_selectedAspectRatioIndex].label,
                 isAspectRatioDefault: _aspectRatios[_selectedAspectRatioIndex].label == "4:5",
                 onCycleAspectRatio: _cycleAspectRatio,
                 currentZoom: _currentZoom,
                 onCycleZoom: _cycleZoomPreset,
-                onPortraitRetouch: () {
-                  HapticFeedback.lightImpact();
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text("Portrait enhancement enabled"),
-                      duration: Duration(milliseconds: 1200),
-                    ),
-                  );
-                },
                 isToolbarExpanded: _isToolbarExpanded,
                 onToggleToolbarExpanded: () {
                   HapticFeedback.selectionClick();

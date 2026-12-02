@@ -6,7 +6,6 @@ class CameraTopBar extends StatelessWidget {
   final String recordingText;
   final String? selectedSoundTitle;
   final VoidCallback onShowSoundPicker;
-  final VoidCallback onShowEffects;
 
   const CameraTopBar({
     super.key,
@@ -15,7 +14,6 @@ class CameraTopBar extends StatelessWidget {
     required this.recordingText,
     required this.selectedSoundTitle,
     required this.onShowSoundPicker,
-    required this.onShowEffects,
   });
 
   @override
@@ -108,31 +106,8 @@ class CameraTopBar extends StatelessWidget {
                   ),
                 ),
 
-              // Right: Circular Sparkle / Effects button
-              GestureDetector(
-                onTap: onShowEffects,
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF7C3AED), Color(0xFFDB2777)],
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFDB2777).withValues(alpha: 0.4),
-                        blurRadius: 8,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.auto_awesome,
-                    color: Colors.white,
-                    size: 20,
-                  ),
-                ),
-              ),
+              // Spacer to keep center pill truly centered
+              const SizedBox(width: 40),
             ],
           ),
         ),

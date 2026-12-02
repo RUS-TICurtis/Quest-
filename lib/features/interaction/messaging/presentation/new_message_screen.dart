@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
-import 'package:quest/core/contacts/device_contacts_service.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 import 'widgets/new_message/new_message_search_bar.dart';
 import 'widgets/new_message/new_message_actions_card.dart';
@@ -41,9 +40,6 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
   void initState() {
     super.initState();
     _loadQuestUsers();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(deviceContactsProvider);
-    });
   }
 
   @override
@@ -57,7 +53,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
     try {
       final res = await Supabase.instance.client
           .from('profiles')
-          .select('id, name, username, avatar_url, bio, phone_number, created_at')
+          .select('id, name, username, avatar_url, bio, "createdAt"')
           .order('name', ascending: true)
           .limit(100);
 
@@ -84,9 +80,8 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final contactsAsync = ref.watch(deviceContactsProvider);
     final userProfile = ref.watch(userProvider).value;
-    final totalContacts = _questUsers.length + (contactsAsync.value?.length ?? 0);
+    final totalContacts = _questUsers.length;
 
     return Scaffold(
       backgroundColor: colors.background,
@@ -188,13 +183,13 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
           ],
 
           // 3. Contacts List
-          _buildContactsList(contactsAsync),
+          _buildContactsList(),
         ],
       ),
     );
   }
 
-  Widget _buildContactsList(AsyncValue<List<dynamic>> contactsAsync) {
+  Widget _buildContactsList() {
     final colors = context.colors;
     final query = _searchQuery.toLowerCase();
 
@@ -203,42 +198,13 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
       if (query.isEmpty) return true;
       final name = (u['name'] as String? ?? '').toLowerCase();
       final username = (u['username'] as String? ?? '').toLowerCase();
-      final phone = (u['phone_number'] as String? ?? '').toLowerCase();
-      return name.contains(query) || username.contains(query) || phone.contains(query);
+      return name.contains(query) || username.contains(query);
     }).toList();
-
-    // Filter Device Contacts safely without dynamic closure type mismatch
-    final deviceContacts = contactsAsync.value ?? const [];
-    final filteredContacts = <dynamic>[];
-    for (final c in deviceContacts) {
-      final name = (c.displayName as String? ?? '').toLowerCase();
-      bool hasPhone = false;
-      try {
-        final phones = c.phones;
-        if (phones != null) {
-          for (final p in phones) {
-            final numStr = (p.number as String? ?? '').toLowerCase();
-            if (numStr.contains(query)) {
-              hasPhone = true;
-              break;
-            }
-          }
-        }
-      } catch (_) {}
-      if (query.isEmpty || name.contains(query) || hasPhone) {
-        filteredContacts.add(c);
-      }
-    }
 
     if (_sortAlphabetical) {
       filteredUsers.sort((a, b) {
         final aName = (a['name'] as String? ?? '').toLowerCase();
         final bName = (b['name'] as String? ?? '').toLowerCase();
-        return aName.compareTo(bName);
-      });
-      filteredContacts.sort((a, b) {
-        final aName = (a.displayName as String? ?? '').toLowerCase();
-        final bName = (b.displayName as String? ?? '').toLowerCase();
         return aName.compareTo(bName);
       });
     }
@@ -252,7 +218,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
       );
     }
 
-    if (filteredUsers.isEmpty && filteredContacts.isEmpty) {
+    if (filteredUsers.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 32),
@@ -269,30 +235,20 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
       );
     }
 
-    final totalCount = filteredUsers.length + filteredContacts.length;
+    final totalCount = filteredUsers.length;
 
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
-          if (index < filteredUsers.length) {
-            final user = filteredUsers[index];
-            final name = (user['name'] as String?)?.trim() ??
-                (user['username'] as String?) ??
-                'Explorer';
-            return ContactItemTile.forQuestUser(
-              context: context,
-              user: user,
-              avatarBgColor: _getAvatarColor(name),
-            );
-          } else {
-            final contact = filteredContacts[index - filteredUsers.length];
-            final displayName = contact.displayName ?? 'Contact';
-            return ContactItemTile.forDeviceContact(
-              context: context,
-              contact: contact,
-              avatarBgColor: _getAvatarColor(displayName),
-            );
-          }
+          final user = filteredUsers[index];
+          final name = (user['name'] as String?)?.trim() ??
+              (user['username'] as String?) ??
+              'Explorer';
+          return ContactItemTile.forQuestUser(
+            context: context,
+            user: user,
+            avatarBgColor: _getAvatarColor(name),
+          );
         },
         childCount: totalCount,
       ),

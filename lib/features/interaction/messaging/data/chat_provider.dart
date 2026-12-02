@@ -36,7 +36,6 @@ class ChatMessage {
   final PollData? pollData;
   final bool isPinned;
   final String? senderName;
-  final bool isSms;
 
   ChatMessage({
     required this.id,
@@ -60,7 +59,6 @@ class ChatMessage {
     this.pollData,
     this.isPinned = false,
     this.senderName,
-    this.isSms = false,
   });
 
   String get message => text;
@@ -89,7 +87,6 @@ class ChatMessage {
     PollData? pollData,
     bool? isPinned,
     String? senderName,
-    bool? isSms,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -113,7 +110,6 @@ class ChatMessage {
       pollData: pollData ?? this.pollData,
       isPinned: isPinned ?? this.isPinned,
       senderName: senderName ?? this.senderName,
-      isSms: isSms ?? this.isSms,
     );
   }
 
@@ -140,7 +136,6 @@ class ChatMessage {
       fileSize: json['fileSize'] as int?,
       isPinned: json['isPinned'] as bool? ?? false,
       senderName: json['senderName'] as String?,
-      isSms: json['isSms'] as bool? ?? false,
     );
   }
 
@@ -162,7 +157,6 @@ class ChatMessage {
       'fileSize': fileSize,
       'isPinned': isPinned,
       'senderName': senderName,
-      'isSms': isSms,
     };
   }
 }
@@ -316,13 +310,14 @@ class ChatState {
   ChatState({required this.threads});
 
   ChatThread? getThreadById(String id) {
+    if (id.isEmpty) return null;
     try {
       final cleanId = id.replaceAll(RegExp(r'^t'), '');
       return threads.firstWhere(
         (t) => t.id == id || t.id == cleanId || 't${t.id}' == id,
       );
     } catch (_) {
-      return threads.isNotEmpty ? threads.first : null;
+      return null;
     }
   }
 
@@ -380,22 +375,20 @@ class ChatNotifier extends StreamNotifier<ChatState> {
     );
   }
 
-  Future<bool> sendSmsMessage({
-    required String threadId,
-    required String recipient,
-    required String recipientName,
-    required String text,
-  }) async {
-    return await _repository.sendSmsMessage(
-      threadId: threadId,
-      recipient: recipient,
-      recipientName: recipientName,
-      text: text,
-    );
-  }
-
   Future<String> getOrCreateRoomForUser(String otherUserId) async {
     return await _repository.getOrCreateRoomForUser(otherUserId);
+  }
+
+  Future<String> getOrCreateContextRoom({
+    required String contextId,
+    required String title,
+    required String roomType,
+  }) async {
+    return await _repository.getOrCreateContextRoom(
+      contextId: contextId,
+      title: title,
+      roomType: roomType,
+    );
   }
 
   Future<String> createGroupChat({

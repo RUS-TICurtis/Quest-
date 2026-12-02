@@ -582,11 +582,6 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
         subtitle =
             'Confirm your unique Quest explorer account ID with OpenID Connect';
         break;
-      case 'phone':
-        icon = Icons.phone_outlined;
-        title = 'Phone Number';
-        subtitle = 'Access your verified phone number';
-        break;
       default:
         icon = Icons.extension_outlined;
         title = scope;

@@ -1,4 +1,4 @@
-_Last Modified: 2026-11-14_
+_Last Modified: 2026-12-02_
 
 # 5. Navigation & Routing
 
@@ -32,6 +32,8 @@ GoRouter is initialized via `appRouterProvider` in `lib/core/router/app_router.d
 | `/connect/create_group` | `create_group` | `CreateGroupScreen` | Yes (no Shell) |
 | `/connect/create_channel` | `create_channel` | `CreateChannelScreen` | Yes (no Shell) |
 | `/connect/ai_coach` | `ai_coach` | `_AiCoachComingSoonScreen` | Yes (no Shell) |
+| `/connect/dm/:userId` | `connect_dm` | `ChatScreen(targetUserId: userId)` | Yes (no Shell) |
+| `/connect/context/:contextId` | `connect_context` | `ChatScreen(contextId: contextId)` | Yes (no Shell) |
 | `/connect/:id` | `chat` | `ChatScreen` | Yes (no Shell) |
 | `/communities` | `communities` | `CommunitiesScreen` | Yes (Shell) |
 | `/communities/:id` | `community_detail` | `CommunityDetailScreen` | Yes (Shell) |

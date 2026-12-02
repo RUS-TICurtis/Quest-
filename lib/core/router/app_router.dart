@@ -235,15 +235,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 ),
               ),
               GoRoute(
+                path: 'dm/:userId',
+                name: 'chat_dm',
+                parentNavigatorKey: _rootNavigatorKey,
+                builder: (context, state) => ChatScreen(
+                  threadId: '',
+                  targetUserId: state.pathParameters['userId'],
+                  recipientName: state.uri.queryParameters['name'],
+                ),
+              ),
+              GoRoute(
+                path: 'context/:contextId',
+                name: 'chat_context',
+                parentNavigatorKey: _rootNavigatorKey,
+                builder: (context, state) => ChatScreen(
+                  threadId: '',
+                  contextId: state.pathParameters['contextId'],
+                  contextType: state.uri.queryParameters['type'] ?? 'community',
+                  recipientName: state.uri.queryParameters['name'],
+                ),
+              ),
+              GoRoute(
                 path: ':id',
                 name: 'chat',
                 parentNavigatorKey: _rootNavigatorKey,
-                builder: (context, state) =>
-                    ChatScreen(
-                      threadId: state.pathParameters['id'] ?? '1',
-                      recipientPhone: state.uri.queryParameters['phone'],
-                      recipientName: state.uri.queryParameters['name'],
-                    ),
+                builder: (context, state) => ChatScreen(
+                  threadId: state.pathParameters['id'] ?? '1',
+                  recipientName: state.uri.queryParameters['name'],
+                ),
               ),
             ],
           ),

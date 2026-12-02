@@ -20,6 +20,7 @@ class CachedFeedVideo extends HiveObject {
   int durationSeconds;
   DateTime cachedAt;
   bool hasSeen;
+  String? muxPlaybackId;
 
   CachedFeedVideo({
     required this.videoId,
@@ -38,6 +39,7 @@ class CachedFeedVideo extends HiveObject {
     this.durationSeconds = 0,
     required this.cachedAt,
     this.hasSeen = false,
+    this.muxPlaybackId,
   });
 
   factory CachedFeedVideo.fromJson(Map<String, dynamic> v) {
@@ -60,6 +62,7 @@ class CachedFeedVideo extends HiveObject {
       engagementScore: ((v['engagement_score'] ?? 0) as num).toDouble(),
       durationSeconds: (v['duration_seconds'] as int?) ?? 0,
       cachedAt: DateTime.now(),
+      muxPlaybackId: v['mux_playback_id'] as String?,
     );
   }
 }
@@ -87,6 +90,9 @@ class CachedFeedVideoAdapter extends TypeAdapter<CachedFeedVideo> {
       durationSeconds: reader.readInt(),
       cachedAt: DateTime.fromMillisecondsSinceEpoch(reader.readInt()),
       hasSeen: reader.readBool(),
+      muxPlaybackId: reader.availableBytes > 0
+          ? (reader.readBool() ? reader.readString() : null)
+          : null,
     );
   }
 
@@ -114,5 +120,7 @@ class CachedFeedVideoAdapter extends TypeAdapter<CachedFeedVideo> {
     writer.writeInt(obj.durationSeconds);
     writer.writeInt(obj.cachedAt.millisecondsSinceEpoch);
     writer.writeBool(obj.hasSeen);
+    writer.writeBool(obj.muxPlaybackId != null);
+    if (obj.muxPlaybackId != null) writer.writeString(obj.muxPlaybackId!);
   }
 }

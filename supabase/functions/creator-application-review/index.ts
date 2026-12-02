@@ -25,19 +25,28 @@ serve(async (req) => {
     }
 
     try {
+        const authHeader = req.headers.get('Authorization') ?? ''
+        const token = authHeader.replace('Bearer ', '').trim()
+        if (!token) {
+            return new Response(
+                JSON.stringify({ error: 'Unauthorized' }),
+                { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
         // Create Supabase client with Auth context
         const supabaseClient = createClient(
             Deno.env.get('SUPABASE_URL') ?? '',
             Deno.env.get('SUPABASE_ANON_KEY') ?? '',
             {
                 global: {
-                    headers: { Authorization: req.headers.get('Authorization')! },
+                    headers: { Authorization: authHeader },
                 },
             }
         )
 
         // Get current user
-        const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
         if (authError || !user) {
             return new Response(
                 JSON.stringify({ error: 'Unauthorized' }),

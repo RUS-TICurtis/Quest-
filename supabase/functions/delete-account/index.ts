@@ -39,7 +39,8 @@ serve(async (req) => {
             }
         )
 
-        const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
+        const token = authHeader.replace('Bearer ', '').trim()
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
 
         if (authError || !user) {
             return new Response(

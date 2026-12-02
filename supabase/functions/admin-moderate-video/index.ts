@@ -28,19 +28,28 @@ serve(async (req) => {
     }
 
     try {
+        const authHeader = req.headers.get('Authorization') ?? ''
+        const token = authHeader.replace('Bearer ', '').trim()
+        if (!token) {
+            return new Response(
+                JSON.stringify({ error: 'Unauthorized' }),
+                { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+            )
+        }
+
         // Create Supabase client with Auth context
         const supabaseClient = createClient(
             Deno.env.get('SUPABASE_URL') ?? '',
             Deno.env.get('SUPABASE_ANON_KEY') ?? '',
             {
                 global: {
-                    headers: { Authorization: req.headers.get('Authorization')! },
+                    headers: { Authorization: authHeader },
                 },
             }
         )
 
         // Get current user
-        const { data: { user }, error: authError } = await supabaseClient.auth.getUser()
+        const { data: { user }, error: authError } = await supabaseClient.auth.getUser(token)
         if (authError || !user) {
             return new Response(
                 JSON.stringify({ error: 'Unauthorized' }),
@@ -75,20 +84,18 @@ serve(async (req) => {
             const limit = parseInt(url.searchParams.get('limit') || '50')
 
             const { data: videos, error: videosError } = await supabaseAdmin
-                .from('creator_videos')
+                .from('videos')
                 .select(`
           id,
-          creator_id,
+          user_id,
           video_url,
           thumbnail_url,
-          duration_seconds,
+          duration_sec,
           title,
           description,
-          tmdb_id,
-          tmdb_title,
           status,
           created_at,
-          profiles!creator_id (
+          profiles!user_id (
             username,
             avatar_url
           )
@@ -139,8 +146,8 @@ serve(async (req) => {
 
             // Get current video status
             const { data: video, error: videoError } = await supabaseAdmin
-                .from('creator_videos')
-                .select('status, creator_id')
+                .from('videos')
+                .select('status, user_id')
                 .eq('id', videoId)
                 .single()
 
@@ -172,7 +179,7 @@ serve(async (req) => {
 
             // Update video status
             const { error: updateError } = await supabaseAdmin
-                .from('creator_videos')
+                .from('videos')
                 .update({
                     status: newStatus,
                     reviewed_by: user.id,

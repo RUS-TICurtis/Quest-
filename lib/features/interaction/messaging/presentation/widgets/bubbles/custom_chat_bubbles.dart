@@ -170,34 +170,26 @@ class BubbleMetaRow extends StatelessWidget {
   final String time;
   final bool isMe;
   final MessageStatus? status;
-  final bool isSms;
 
   const BubbleMetaRow({
     super.key,
     required this.time,
     required this.isMe,
     this.status,
-    this.isSms = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final smsColor = isMe ? Colors.white : const Color(0xFF10B981);
     final onlineColor = isMe ? Colors.white : const Color(0xFF2AABEE);
-    final badgeColor = isSms ? smsColor : onlineColor;
-    final badgeBg = isSms
-        ? (isMe
-            ? Colors.white.withValues(alpha: 0.22)
-            : const Color(0xFF10B981).withValues(alpha: 0.16))
-        : (isMe
-            ? Colors.white.withValues(alpha: 0.18)
-            : const Color(0xFF2AABEE).withValues(alpha: 0.14));
+    final badgeColor = onlineColor;
+    final badgeBg = isMe
+        ? Colors.white.withValues(alpha: 0.18)
+        : const Color(0xFF2AABEE).withValues(alpha: 0.14);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Subscript tag indicating SMS vs Online
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           margin: const EdgeInsets.only(right: 5),
@@ -209,13 +201,13 @@ class BubbleMetaRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                isSms ? Icons.textsms_rounded : Icons.bolt_rounded,
+                Icons.bolt_rounded,
                 size: 9,
                 color: badgeColor,
               ),
               const SizedBox(width: 2.5),
               Text(
-                isSms ? 'SMS' : 'Online',
+                'Online',
                 style: TextStyle(
                   fontSize: 8.5,
                   fontWeight: FontWeight.w700,

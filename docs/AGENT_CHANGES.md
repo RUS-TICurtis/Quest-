@@ -1,5 +1,22 @@
 # Agent Changes Changelog
 
+## 2026-12-02 — Option A Staging Pipeline Migration (`Quest` ↔ `Quest_backend`)
+- Added `supabase/migrations/20261202010000_events_staging_columns.sql` adding `source`, `external_url`, `ghana_region`, `latitude`, `longitude`, `starts_at`, and `UNIQUE (source, external_url)` on `public.events` so `Quest_backend` can idempotently publish approved events.
+- Updated `docs/architecture/11_database_schema_reference.md` and `docs/AGENT_CHANGES.md`.
+
+---
+
+## 2026-12-02 — Post-SMS Codebase Audit Remediation: Schema/RLS Unification, Streaming/Buffering & Pipeline Fixes
+
+### Summary of Changes
+- **SMS/Contacts Dead-Code & Permission Removal**: Deleted `lib/core/sms/`, `lib/core/contacts/device_contacts_service.dart`, and `lib/features/interaction/connect/presentation/user_discovery_screen.dart`; removed `READ_CONTACTS`/`WRITE_CONTACTS` from `AndroidManifest.xml`; removed 6 unused packages from `pubspec.yaml`; fixed `NewMessageScreen._loadQuestUsers()`, `OAuthConsentScreen`, `ChatMessage`, and `bubble_types.dart`.
+- **Unified Chat Routing & Rich Messaging**: Added `/connect/dm/:userId` and `/connect/context/:contextId` in `app_router.dart`; fixed `ChatState.getThreadById` returning `threads.first`; added `getOrCreateContextRoom` and DM-only filtering in `ChatRepository`; upgraded `CortexAiService` to `gemini-2.0-flash` SSE streaming; added `ChatVideoPlayerDialog`, real `DateSeparatorChip`, and backwards-compatible Hive fields in `LocalChatRoom`/`LocalChatMessage`.
+- **Supabase Schema, RLS & Edge Function Unification**: Added `supabase/migrations/20261202000000_audit_remediation.sql` and updated `send-message`, `interact-video`, `delete-experience`, `sign-media-upload`, `like-video`, `story-cleanup`, `admin-moderate-video`, `creator-application-review`, `delete-account`, `mux-webhook`, `sync-mux-status`, `update-creator-video`, and `CreatorVideosNotifier` to standardize on `public.videos` and proper auth/RLS.
+- **Video Pool, Buffering & Streaming Uploads**: Added generation-guarded async init, `ref.onDispose`, list reset detection, and Wi-Fi-only preload check to `FeedVideoPool`; added `TikTokScrollPhysics`, unique `VisibilityDetector` keys, and buffering overlay to `VideoFeed`; fixed `FeedNotifier.doFetch` pagination end condition (`nextCursor == null`) and `markVideoSeen`; switched `MuxService` and `CloudinaryService` to streaming file I/O with Dio timeouts and temp file cleanup.
+- **Feature & Platform Polish**: Cleaned up `CreateScreen` timer (`01:00`) and removed dead Effects/Portrait-retouch/Save-to-device stubs; wired `Stories` `authorId` and `markAsSeen`; aligned `Stage` broadcast/listen channel `stage_$stageId` and removed fake volume simulation timer; wired `ExploreScreen` to `GlobalSearchRepository.getTrending()`; wired real `Clipboard.setData` in `CommunityDetailScreen`; fixed `EventDetailScreen` missing-ID check and `EventsScreen` controller disposal; omitted client `beacon_` IDs on `RadarRepository.createBeacon`; cleared Hive media caches in `SettingsScreen`; added iOS camera/mic/photo `Info.plist` keys; added `test/audit_remediation_test.dart`.
+
+---
+
 ## 2026-11-14 — Snapchat-Style Media Edit Canvas & Dedicated "Send To" Distribution Pipeline
 
 ### Files Modified / Created

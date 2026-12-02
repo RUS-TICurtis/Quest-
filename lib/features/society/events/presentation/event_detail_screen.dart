@@ -18,8 +18,7 @@ class EventDetailScreen extends ConsumerWidget {
     final cleanId = eventId.replaceAll(RegExp(r'^e'), '');
     final event = eventsState.events.cast<Event?>().firstWhere(
       (e) => e?.id == eventId || e?.id == cleanId || 'e${e?.id}' == eventId,
-      orElse: () =>
-          eventsState.events.isNotEmpty ? eventsState.events.first : null,
+      orElse: () => null,
     );
     final userState = (ref.watch(userProvider).value ?? UserState.initial());
 
@@ -367,7 +366,8 @@ class EventDetailScreen extends ConsumerWidget {
                 label: Text('Event Discussion'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
-                  context.push('/connect/${event.id}');
+                  final encodedName = Uri.encodeComponent(event.title);
+                  context.push('/connect/context/${event.id}?type=event&name=$encodedName');
                 },
               ),
             ),

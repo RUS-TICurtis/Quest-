@@ -72,19 +72,57 @@ class CloudinaryService {
     return null;
   }
 
-  /// Uploads media File to Cloudinary.
+  /// Uploads media File to Cloudinary via streaming multipart upload.
   Future<String?> uploadMedia(File file, {bool isVideo = false}) async {
     try {
-      final bytes = await file.readAsBytes();
-      final filename = file.path.split('/').last.split('\\').last;
-      return await uploadMediaBytes(
-        bytes,
-        isVideo: isVideo,
-        filename: filename,
+      final signResponse = await _supabase.functions.invoke(
+        'sign-media-upload',
+        body: {'provider': 'cloudinary', 'is_video': isVideo},
       );
+
+      if (signResponse.status != 200 || signResponse.data == null) {
+        final err = signResponse.data is Map ? signResponse.data['error'] : 'Unknown error';
+        debugPrint('[CloudinaryService] Failed to obtain upload signature: $err');
+        return null;
+      }
+
+      final signData = signResponse.data as Map<String, dynamic>;
+      final uploadUrl = signData['upload_url'] as String;
+      final apiKey = signData['api_key'] as String;
+      final timestamp = signData['timestamp'] as String;
+      final signature = signData['signature'] as String;
+
+      final filename = file.path.split('/').last.split('\\').last;
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(
+          file.path,
+          filename: filename.isNotEmpty
+              ? filename
+              : (isVideo ? 'media.mp4' : 'media.jpg'),
+        ),
+        'api_key': apiKey,
+        'timestamp': timestamp,
+        'signature': signature,
+      });
+
+      final response = await _dio.post(
+        uploadUrl,
+        data: formData,
+        onSendProgress: (int sent, int total) {
+          if (total > 0) {
+            debugPrint(
+              'Cloudinary Upload progress: ${(sent / total * 100).toStringAsFixed(0)}%',
+            );
+          }
+        },
+      );
+
+      if (response.statusCode == 200) {
+        return response.data['secure_url'] as String?;
+      }
     } catch (e) {
       debugPrint('[CloudinaryService] Upload File Error: $e');
-      return null;
     }
+    return null;
   }
 }

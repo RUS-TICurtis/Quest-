@@ -1,4 +1,4 @@
-_Last Modified: 2026-11-14_
+_Last Modified: 2026-12-02_
 
 ## 6. State Management Architecture (Riverpod 3.x)
 
@@ -51,4 +51,6 @@ _Last Modified: 2026-11-13_
 - **Multi-Account Session Isolation**: On user sign-out or account switch (`lastKnownUserId != newUserId`), all user-scoped cached data across Hive (`chatRoomsBox`, `chatMessagesBox`, `storyBox`, `profileBox`, `feedVideoBox`) and `SharedPreferences` is purged via `LocalDatabaseService.clearUserSessionData()` and `LocalStorageService.clearProfile()`. In addition, `userProvider`, `chatProvider`, `storiesProvider`, `creatorVideosProvider`, and `feedControllerProvider` are invalidated.
 - `userProvider` watches `authProvider`. Uses Stale-While-Revalidate pattern: `build()` returns cached profile snapshot synchronously from SharedPreferences only when matching the active user ID (`cached['userId'] == userId`), preventing any cross-account data leakage. A background refresh silently synchronizes fresh state from Supabase. Guests receive a transient non-persisted profile. Writes are optimistic with rollback and throw (`UsernameTakenException`, `ProfileSaveException`).
 - **Stories Pipeline**: `StoriesNotifier` / `SupabaseStoriesRepository` merges both central `videos` (filtered by `video_type = 'story'`) and `stories` tables with profile joins. Supports instant playback for local captured stories (`_StoryLocalVideoPlayer`) and progressive MP4 streaming for remote Mux assets.
-- Temporary: locally earned XP/level is preserved when ahead of server (no server XP yet).
+- Server XP/level is authoritative in `_refreshUserInBackground` (`user_provider.dart`).
+- `FeedVideoPool` (`lib/core/video/feed_video_pool.dart`) uses a generation counter, `ref.onDispose`, list reset detection, and Wi-Fi-only preload preference (`feed_wifi_only`).
+- `CortexAiService` (`lib/features/interaction/messaging/data/cortex_ai_service.dart`) streams responses via Gemini 2.0 Flash SSE (`streamGenerateContent?alt=sse`).

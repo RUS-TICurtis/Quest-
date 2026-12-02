@@ -21,11 +21,40 @@ class MuxService {
   final SupabaseClient _supabase;
 
   MuxService({Dio? dio, SupabaseClient? supabase})
-      : _dio = dio ?? Dio(),
+      : _dio = dio ??
+            Dio(BaseOptions(
+              connectTimeout: const Duration(seconds: 30),
+              sendTimeout: const Duration(minutes: 5),
+              receiveTimeout: const Duration(seconds: 30),
+            )),
         _supabase = supabase ?? Supabase.instance.client;
 
   /// Uploads video bytes to Mux via a server-generated direct upload URL.
   Future<MediaUploadResult?> uploadVideoBytes(Uint8List bytes) async {
+    return _uploadVideoStream(
+      stream: Stream.fromIterable([bytes]),
+      contentLength: bytes.length,
+    );
+  }
+
+  /// Uploads a local video [File] to Mux using streaming I/O.
+  Future<MediaUploadResult?> uploadVideo(File file) async {
+    try {
+      final length = await file.length();
+      return await _uploadVideoStream(
+        stream: file.openRead(),
+        contentLength: length,
+      );
+    } catch (e) {
+      debugPrint('[MuxService] uploadVideo error: $e');
+      rethrow;
+    }
+  }
+
+  Future<MediaUploadResult?> _uploadVideoStream({
+    required Stream<List<int>> stream,
+    required int contentLength,
+  }) async {
     // ── Step 1: Request Direct Upload URL from Edge Function ──────────────────
     late String uploadUrl;
     late String uploadId;
@@ -57,14 +86,14 @@ class MuxService {
       return null;
     }
 
-    // ── Step 2: PUT bytes directly to Mux CDN ──────────────────────────────
+    // ── Step 2: PUT stream directly to Mux CDN ──────────────────────────────
     try {
       await _dio.put(
         uploadUrl,
-        data: Stream.fromIterable([bytes]),
+        data: stream,
         options: Options(
           headers: {
-            Headers.contentLengthHeader: bytes.length,
+            Headers.contentLengthHeader: contentLength,
             'Content-Type': 'video/mp4',
           },
         ),
@@ -119,16 +148,5 @@ class MuxService {
 
     debugPrint('[MuxService] Asset not ready after polling timeout.');
     return null;
-  }
-
-  /// Uploads a local video [File] to Mux.
-  Future<MediaUploadResult?> uploadVideo(File file) async {
-    try {
-      final bytes = await file.readAsBytes();
-      return await uploadVideoBytes(bytes);
-    } catch (e) {
-      debugPrint('[MuxService] uploadVideo error: $e');
-      rethrow;
-    }
   }
 }

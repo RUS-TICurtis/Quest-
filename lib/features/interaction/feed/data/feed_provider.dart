@@ -23,6 +23,9 @@ final feedControllerProvider = Provider.autoDispose<FeedController>((ref) {
         controller.onFetchComplete();
       } else {
         nextCursor = result.nextCursor;
+        if (nextCursor == null) {
+          hasMore = false;
+        }
         controller.appendVideos(result.videos);
         // appendVideos already calls onFetchComplete internally via
         // setting _isFetchingMore = false and isLoadingMore = false.

@@ -15,6 +15,7 @@ import 'package:quest/features/interaction/messaging/presentation/widgets/chat_a
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_attachment_sheet.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_banner_overlays.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_message_context_menu.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/chat_video_player_dialog.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/create_poll_dialog.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/telegram_wallpaper.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/voice_note_bubble.dart';
@@ -31,13 +32,17 @@ class CustomPayload extends CustomBubbleData {
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String threadId;
-  final String? recipientPhone;
+  final String? targetUserId;
+  final String? contextId;
+  final String? contextType;
   final String? recipientName;
 
   const ChatScreen({
     super.key,
     required this.threadId,
-    this.recipientPhone,
+    this.targetUserId,
+    this.contextId,
+    this.contextType,
     this.recipientName,
   });
 
@@ -50,13 +55,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
 
+  late String _activeThreadId;
+  bool _isResolvingThread = false;
   bool _isSearching = false;
   String _searchQuery = '';
   ChatMessage? _replyingMessage;
   ChatMessage? _editingMessage;
   bool _isSelectionMode = false;
   final Set<String> _selectedMessageIds = {};
-  
+
   bool _showEmojiPicker = false;
   final FocusNode _focusNode = FocusNode();
   bool _isUploadingMedia = false;
@@ -64,10 +71,45 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
-    // Mark thread as read on entry
+    _activeThreadId = widget.threadId;
+    _isResolvingThread = (widget.targetUserId != null &&
+            widget.targetUserId!.isNotEmpty) ||
+        (widget.contextId != null && widget.contextId!.isNotEmpty);
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(chatProvider.notifier).markThreadRead(widget.threadId);
+      _resolveAndMarkRead();
     });
+  }
+
+  Future<void> _resolveAndMarkRead() async {
+    final notifier = ref.read(chatProvider.notifier);
+    try {
+      if (widget.targetUserId != null && widget.targetUserId!.isNotEmpty) {
+        final roomId =
+            await notifier.getOrCreateRoomForUser(widget.targetUserId!);
+        if (!mounted) return;
+        setState(() {
+          _activeThreadId = roomId;
+          _isResolvingThread = false;
+        });
+      } else if (widget.contextId != null && widget.contextId!.isNotEmpty) {
+        final roomId = await notifier.getOrCreateContextRoom(
+          contextId: widget.contextId!,
+          title: widget.recipientName ?? 'Discussion',
+          roomType: widget.contextType ?? 'community',
+        );
+        if (!mounted) return;
+        setState(() {
+          _activeThreadId = roomId;
+          _isResolvingThread = false;
+        });
+      }
+      if (_activeThreadId.isNotEmpty) {
+        await notifier.markThreadRead(_activeThreadId);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isResolvingThread = false);
+    }
   }
 
   @override
@@ -87,7 +129,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     if (_editingMessage != null) {
       await ref.read(chatProvider.notifier).editMessage(
-        threadId: widget.threadId,
+        threadId: _activeThreadId,
         messageId: _editingMessage!.id,
         newText: text,
       );
@@ -114,7 +156,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     ref
         .read(chatProvider.notifier)
-        .sendMessage(threadId: widget.threadId, text: text, replyTo: replyData);
+        .sendMessage(threadId: _activeThreadId, text: text, replyTo: replyData);
 
     _textController.clear();
     setState(() {
@@ -204,12 +246,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         uploadedUrl = res?.url;
       }
 
-      final mediaUrl = uploadedUrl ?? file.path;
+      if (uploadedUrl == null || uploadedUrl.isEmpty) {
+        if (mounted) {
+          setState(() => _isUploadingMedia = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Media upload failed. Please try again.')),
+          );
+        }
+        return;
+      }
       await ref.read(chatProvider.notifier).sendMessage(
-            threadId: widget.threadId,
+            threadId: _activeThreadId,
             text: isVideo ? '📹 Video' : '📷 Photo',
             type: isVideo ? MessageType.video : MessageType.image,
-            mediaUrl: mediaUrl,
+            mediaUrl: uploadedUrl,
           );
 
       if (mounted) {
@@ -229,7 +279,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _sendLocationMessage() {
     ref.read(chatProvider.notifier).sendMessage(
-          threadId: widget.threadId,
+          threadId: _activeThreadId,
           text: '📍 Shared Current Location (Quest Hub)',
           type: MessageType.linkPreview,
           linkTitle: 'Current Location',
@@ -241,7 +291,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _sendContactCard() {
     ref.read(chatProvider.notifier).sendMessage(
-          threadId: widget.threadId,
+          threadId: _activeThreadId,
           text: '👤 Contact Card: Explorer',
           type: MessageType.text,
         );
@@ -250,7 +300,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _sendSampleFile() {
     ref.read(chatProvider.notifier).sendMessage(
-          threadId: widget.threadId,
+          threadId: _activeThreadId,
           text: 'Quest_Specification.pdf',
           type: MessageType.file,
           fileName: 'Quest_Specification.pdf',
@@ -264,7 +314,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       context: context,
       onCreate: (q, o1, o2) {
         ref.read(chatProvider.notifier).sendMessage(
-              threadId: widget.threadId,
+              threadId: _activeThreadId,
               text: q,
               type: MessageType.poll,
               pollData: PollData(
@@ -364,7 +414,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       msg: msg,
       onReaction: (emoji) {
         ref.read(chatProvider.notifier).toggleReaction(
-              threadId: widget.threadId,
+              threadId: _activeThreadId,
               messageId: msg.id,
               emoji: emoji,
             );
@@ -391,11 +441,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       },
       onPin: () {
         ref.read(chatProvider.notifier).pinMessage(
-              threadId: widget.threadId,
+              threadId: _activeThreadId,
               messageId: msg.id,
             );
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Message pinned to header')),
+          SnackBar(
+            content: Text(msg.isPinned ? 'Message unpinned' : 'Message pinned to header'),
+          ),
         );
       },
       onSelect: () {
@@ -406,7 +458,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       },
       onDelete: () {
         ref.read(chatProvider.notifier).deleteMessage(
-              threadId: widget.threadId,
+              threadId: _activeThreadId,
               messageId: msg.id,
             );
       },
@@ -418,12 +470,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chatStateAsync = ref.watch(chatProvider);
     final chatState = chatStateAsync.value;
 
-    if (chatState == null) {
+    if (chatState == null || _isResolvingThread) {
       return Scaffold(
         backgroundColor: const Color(0xFF0E1621),
         appBar: AppBar(
           backgroundColor: const Color(0xFF17212B),
           elevation: 0,
+          title: Text(
+            widget.recipientName ?? 'Chat',
+            style: const TextStyle(color: Colors.white, fontSize: 17),
+          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back, color: Colors.white),
             onPressed: () => context.pop(),
@@ -436,10 +492,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
 
     final thread =
-        chatState.getThreadById(widget.threadId) ??
+        chatState.getThreadById(_activeThreadId) ??
         ChatThread(
-          id: widget.threadId,
-          title: 'Discussion',
+          id: _activeThreadId,
+          title: widget.recipientName ?? 'Discussion',
           subtitle: '',
           time: 'Now',
           unread: 0,
@@ -474,7 +530,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 onSuggestionSelected: (prompt) {
                   ref
                       .read(chatProvider.notifier)
-                      .sendMessage(threadId: widget.threadId, text: prompt);
+                      .sendMessage(threadId: _activeThreadId, text: prompt);
                   _scrollToBottom();
                 },
               ),
@@ -555,7 +611,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onDeleteSelected: () {
         for (var id in _selectedMessageIds) {
           ref.read(chatProvider.notifier).deleteMessage(
-                threadId: widget.threadId,
+                threadId: _activeThreadId,
                 messageId: id,
               );
         }
@@ -575,13 +631,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       },
       onMutePressed: () {
-        ref.read(chatProvider.notifier).toggleMuteThread(widget.threadId);
+        ref.read(chatProvider.notifier).toggleMuteThread(_activeThreadId);
       },
       onClearHistoryPressed: () {
-        _confirmClearHistory(context, widget.threadId);
+        _confirmClearHistory(context, _activeThreadId);
       },
       onDeleteChatPressed: () {
-        _confirmDeleteChat(context, widget.threadId);
+        _confirmDeleteChat(context, _activeThreadId);
       },
     );
   }
@@ -659,14 +715,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         final groupPos = positions[i];
         final isAi = thread.isAiGuide;
 
-        // Show date chip if first message or different day
-        final showDateChip = i == 0;
+        final prevDate = i > 0 ? messages[i - 1].sentAt : null;
+        final curDate = msg.sentAt;
+        final showDateChip = i == 0 ||
+            (prevDate != null &&
+                curDate != null &&
+                (prevDate.year != curDate.year ||
+                    prevDate.month != curDate.month ||
+                    prevDate.day != curDate.day));
+
+        String dateLabel = 'Today';
+        if (curDate != null) {
+          final now = DateTime.now();
+          final today = DateTime(now.year, now.month, now.day);
+          final msgDay = DateTime(curDate.year, curDate.month, curDate.day);
+          final diff = today.difference(msgDay).inDays;
+          if (diff == 0) {
+            dateLabel = 'Today';
+          } else if (diff == 1) {
+            dateLabel = 'Yesterday';
+          } else {
+            dateLabel = '${curDate.month}/${curDate.day}/${curDate.year}';
+          }
+        }
 
         return Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (showDateChip)
-              const DateSeparatorChip(text: 'Today'),
+            if (showDateChip) DateSeparatorChip(text: dateLabel),
             _buildTelegramBubble(msg, groupPos, isAi),
           ],
         );
@@ -701,7 +777,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         onTap: () => _onBubbleTap(msg),
         onLongPress: () => _showMessageContextMenu(msg),
         onReactionTap: (emoji) => ref.read(chatProvider.notifier).toggleReaction(
-          threadId: widget.threadId,
+          threadId: _activeThreadId,
           messageId: msg.id,
           emoji: emoji,
         ),
@@ -753,7 +829,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         pollData: msg.pollData!,
         reactions: msg.reactions,
         onVote: (optId) => ref.read(chatProvider.notifier).votePoll(
-          threadId: widget.threadId,
+          threadId: _activeThreadId,
           messageId: msg.id,
           optionId: optId,
         ),
@@ -766,7 +842,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         isMe: isMe,
         position: groupPos,
         reactions: msg.reactions,
+        onTap: () {
+          if (msg.mediaUrl != null && msg.mediaUrl!.startsWith('http')) {
+            ChatVideoPlayerDialog.show(context, msg.mediaUrl!);
+          }
+        },
         onLongPress: () => _showMessageContextMenu(msg),
+        onReactionTap: (emoji) => ref.read(chatProvider.notifier).toggleReaction(
+          threadId: _activeThreadId,
+          messageId: msg.id,
+          emoji: emoji,
+        ),
         child: Container(
           width: 200,
           height: 150,
@@ -820,7 +906,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onTap: () => _onBubbleTap(msg),
       onLongPress: () => _showMessageContextMenu(msg),
       onReactionTap: (emoji) => ref.read(chatProvider.notifier).toggleReaction(
-        threadId: widget.threadId,
+        threadId: _activeThreadId,
         messageId: msg.id,
         emoji: emoji,
       ),

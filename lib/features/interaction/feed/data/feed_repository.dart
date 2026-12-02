@@ -239,7 +239,7 @@ class FeedRepository {
         await _supabase.from('video_comments').insert({
           'video_id': videoId,
           'author_id': currentUserId,
-          'text': commentText,
+          'content': commentText,
           'created_at': DateTime.now().toIso8601String(),
         });
       } catch (dbErr) {

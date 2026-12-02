@@ -1,15 +1,22 @@
-import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/features/interaction/explore/data/global_search_repository.dart';
 import 'package:quest/features/interaction/explore/presentation/widgets/discover_components.dart';
+
+final trendingExploreProvider = FutureProvider<GlobalSearchResults>((ref) async {
+  return ref.watch(globalSearchRepositoryProvider).getTrending();
+});
 
 class ExploreScreen extends ConsumerWidget {
   const ExploreScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final trendingAsync = ref.watch(trendingExploreProvider);
+    final trending = trendingAsync.value;
     final heroItems = [
       HeroItem(
         title: 'Global Game Jam 2026',
@@ -33,7 +40,7 @@ class ExploreScreen extends ConsumerWidget {
         imageUrl: 'https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=800&q=80',
         tag: 'Quest',
         tagColor: context.colors.emerald,
-        route: '/quests/1',
+        route: '/quests',
       ),
     ];
 
@@ -91,26 +98,36 @@ class ExploreScreen extends ConsumerWidget {
                   child: ListView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
-                    children: [
-                      DiscoverHorizontalCard(
-                        title: 'Flutter Builders',
-                        subtitle: 'Technology',
-                        imageUrl: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=400&q=80',
-                        onTap: () => context.push('/communities/1'),
-                      ),
-                      DiscoverHorizontalCard(
-                        title: 'Startup Founders',
-                        subtitle: 'Business',
-                        imageUrl: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=400&q=80',
-                        onTap: () => context.push('/communities/2'),
-                      ),
-                      DiscoverHorizontalCard(
-                        title: 'Design Systems',
-                        subtitle: 'Design',
-                        imageUrl: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=400&q=80',
-                        onTap: () => context.push('/communities/3'),
-                      ),
-                    ],
+                    children: trending != null && trending.communities.isNotEmpty
+                        ? trending.communities
+                            .map((c) => DiscoverHorizontalCard(
+                                  title: c.name,
+                                  subtitle: c.category,
+                                  imageUrl: c.bannerUrl ??
+                                      'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=400&q=80',
+                                  onTap: () => context.push('/communities/${c.id}'),
+                                ))
+                            .toList()
+                        : [
+                            DiscoverHorizontalCard(
+                              title: 'Flutter Builders',
+                              subtitle: 'Technology',
+                              imageUrl: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=400&q=80',
+                              onTap: () => context.push('/communities/1'),
+                            ),
+                            DiscoverHorizontalCard(
+                              title: 'Startup Founders',
+                              subtitle: 'Business',
+                              imageUrl: 'https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=400&q=80',
+                              onTap: () => context.push('/communities/2'),
+                            ),
+                            DiscoverHorizontalCard(
+                              title: 'Design Systems',
+                              subtitle: 'Design',
+                              imageUrl: 'https://images.unsplash.com/photo-1561070791-2526d30994b5?auto=format&fit=crop&w=400&q=80',
+                              onTap: () => context.push('/communities/3'),
+                            ),
+                          ],
                   ),
                 ),
 

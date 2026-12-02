@@ -75,16 +75,6 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
     setState(() => _stickers.add(sticker));
   }
 
-  void _onSaveToDevice() {
-    HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Media saved to device gallery!'),
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
   void _onNext() {
     final updatedPayload = widget.payload.copyWith(
       overlayCaption: _caption.trim().isNotEmpty ? _caption.trim() : null,
@@ -256,7 +246,6 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
               left: 0,
               right: 0,
               child: EditBottomBar(
-                onSave: _onSaveToDevice,
                 onNext: _onNext,
               ),
             ),

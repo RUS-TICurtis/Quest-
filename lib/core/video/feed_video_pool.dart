@@ -1,5 +1,8 @@
-import 'package:video_player/video_player.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:quest/core/storage/local_storage_service.dart';
+import 'package:video_player/video_player.dart';
 
 class PoolEntry {
   final VideoPlayerController controller;
@@ -14,11 +17,37 @@ class FeedVideoPool extends Notifier<int> {
   List<String> _urls = [];
   int _currentIndex = 0;
   bool _isGloballyPaused = false;
+  int _generation = 0;
+  bool _disposed = false;
 
   @override
-  int build() => 0;
+  int build() {
+    _disposed = false;
+    ref.onDispose(_disposeAll);
+    return 0;
+  }
+
+  void _disposeAll() {
+    _disposed = true;
+    _generation++;
+    for (final entry in _entries.values) {
+      entry.controller.dispose();
+    }
+    _entries.clear();
+  }
 
   void setVideos(List<String> urls) {
+    final bool isReset = _urls.isNotEmpty &&
+        (urls.length < _urls.length ||
+            (urls.isNotEmpty && _urls.first != urls.first));
+    if (isReset) {
+      _generation++;
+      for (final entry in _entries.values) {
+        entry.controller.dispose();
+      }
+      _entries.clear();
+      _currentIndex = 0;
+    }
     _urls = urls;
     if (_urls.isNotEmpty) {
       _activateWindow(_currentIndex);
@@ -51,9 +80,28 @@ class FeedVideoPool extends Notifier<int> {
     }
   }
 
-  void _activateWindow(int centerIndex) {
+  Future<void> _activateWindow(int centerIndex) async {
+    bool wifiOnly = false;
+    try {
+      wifiOnly = ref.read(localStorageServiceProvider).wifiOnly;
+    } catch (_) {}
+
+    bool allowPreload = true;
+    if (wifiOnly) {
+      try {
+        final results = await Connectivity().checkConnectivity();
+        allowPreload = results.contains(ConnectivityResult.wifi) ||
+            results.contains(ConnectivityResult.ethernet);
+      } catch (_) {}
+    }
+
+    if (_disposed) return;
+
+    final int start = allowPreload ? centerIndex - 1 : centerIndex;
+    final int end = allowPreload ? centerIndex + 2 : centerIndex;
+
     // Preload previous 1 and next 2 videos to eliminate swipe buffering
-    for (int i = centerIndex - 1; i <= centerIndex + 2; i++) {
+    for (int i = start; i <= end; i++) {
       if (i >= 0 && i < _urls.length) {
         if (!_entries.containsKey(i)) {
           _initializeEntry(
@@ -67,9 +115,9 @@ class FeedVideoPool extends Notifier<int> {
 
   Future<void> _initializeEntry(int index, {required bool autoPlay}) async {
     final String url = _urls[index];
+    if (url.isEmpty || _disposed) return;
 
-    if (url.isEmpty) return;
-
+    final int entryGeneration = _generation;
     final controller = VideoPlayerController.networkUrl(
       Uri.parse(url),
       videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
@@ -79,6 +127,12 @@ class FeedVideoPool extends Notifier<int> {
 
     try {
       await controller.initialize();
+      if (_disposed ||
+          entryGeneration != _generation ||
+          _entries[index] != entry) {
+        await controller.dispose();
+        return;
+      }
       controller.setLooping(true);
       entry.isInitialized = true;
 
@@ -88,6 +142,11 @@ class FeedVideoPool extends Notifier<int> {
       }
       state++;
     } catch (e) {
+      debugPrint('[FeedVideoPool] Init error at $index: $e');
+      if (_disposed || entryGeneration != _generation) {
+        await controller.dispose();
+        return;
+      }
       entry.isError = true;
       state++;
     }

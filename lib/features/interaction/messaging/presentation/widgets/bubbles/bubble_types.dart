@@ -18,7 +18,6 @@ class TextMessageBubble extends StatelessWidget {
   final List<BubbleReaction> reactions;
   final String? searchQuery;
   final ChatLinkPreviewData? linkPreview;
-  final bool isSms;
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -38,7 +37,6 @@ class TextMessageBubble extends StatelessWidget {
     this.reactions = const [],
     this.searchQuery,
     this.linkPreview,
-    this.isSms = false,
     this.onTap,
     this.onLongPress,
     this.onReactionTap,
@@ -146,7 +144,6 @@ class TextMessageBubble extends StatelessWidget {
                 time: time,
                 isMe: isMeSender,
                 status: status,
-                isSms: isSms,
               ),
             ),
           ],
@@ -168,7 +165,6 @@ class ImageMessageBubble extends StatelessWidget {
   final List<BubbleReaction> reactions;
   final String? caption;
   final String imageUrl;
-  final bool isSms;
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -187,7 +183,6 @@ class ImageMessageBubble extends StatelessWidget {
     this.replyTo,
     this.reactions = const [],
     this.caption,
-    this.isSms = false,
     this.onTap,
     this.onLongPress,
     this.onReactionTap,
@@ -245,7 +240,6 @@ class ImageMessageBubble extends StatelessWidget {
                   time: time,
                   isMe: isMeSender,
                   status: status,
-                  isSms: isSms,
                 ),
               ),
             ),
@@ -266,7 +260,6 @@ class FileMessageBubble extends StatelessWidget {
   final int fileSize;
   final String fileUrl;
   final List<BubbleReaction> reactions;
-  final bool isSms;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
@@ -281,7 +274,6 @@ class FileMessageBubble extends StatelessWidget {
     required this.fileSize,
     required this.fileUrl,
     this.reactions = const [],
-    this.isSms = false,
     this.onTap,
     this.onLongPress,
   });
@@ -342,7 +334,6 @@ class FileMessageBubble extends StatelessWidget {
               time: time,
               isMe: isMeSender,
               status: status,
-              isSms: isSms,
             ),
           ],
         ),

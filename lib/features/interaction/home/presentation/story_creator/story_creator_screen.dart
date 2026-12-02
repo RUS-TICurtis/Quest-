@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/features/society/communities/data/communities_provider.dart';
+import 'package:quest/features/identity/auth/data/auth_provider.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 import 'package:quest/features/interaction/home/data/stories_provider.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -53,13 +54,15 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
     }
 
     final user = (ref.read(userProvider).value ?? UserState.initial());
+    final authUserId = ref.read(authProvider).user?.id;
     final newStory = StoryItem(
       id: 'story_${DateTime.now().millisecondsSinceEpoch}',
+      authorId: (authUserId != null && authUserId.isNotEmpty) ? authUserId : null,
       authorName: user.name,
       authorAvatar: user.avatarUrl,
       createdAt: DateTime.now(),
       title: title,
-      content: content,
+      caption: content,
       gradient: _gradientPresets[_selectedGradientIndex],
       isSpoiler: _isSpoiler,
       isSeen: false,

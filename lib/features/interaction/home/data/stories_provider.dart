@@ -7,6 +7,7 @@ import 'stories_repository.dart';
 
 class StoryItem {
   final String id;
+  final String? authorId;
   final String authorName;
   final String communityName;
   final String caption;
@@ -26,6 +27,7 @@ class StoryItem {
 
   StoryItem({
     required this.id,
+    this.authorId,
     required this.authorName,
     this.communityName = 'Community',
     this.caption = '',
@@ -46,6 +48,7 @@ class StoryItem {
 
   StoryItem copyWith({
     String? id,
+    String? authorId,
     String? authorName,
     String? communityName,
     String? caption,
@@ -65,6 +68,7 @@ class StoryItem {
   }) {
     return StoryItem(
       id: id ?? this.id,
+      authorId: authorId ?? this.authorId,
       authorName: authorName ?? this.authorName,
       communityName: communityName ?? this.communityName,
       caption: caption ?? this.caption,
@@ -96,7 +100,10 @@ class StoryItem {
     final rawContent = json['content'] ?? json['media_url'];
     final rawVideoUrl = json['videoUrl'] ?? json['video_url'];
 
-    final currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    String? currentUserId;
+    try {
+      currentUserId = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {}
     final storyUserId = json['user_id']?.toString();
     final bool isUserOwner =
         json['isMe'] as bool? ??
@@ -108,6 +115,7 @@ class StoryItem {
     return StoryItem(
       id: (json['id'] ?? 's_${DateTime.now().millisecondsSinceEpoch}')
           .toString(),
+      authorId: storyUserId,
       authorName: rawAuthorName.toString(),
       communityName: rawCommunity.toString(),
       caption: (json['caption'] ?? '').toString(),

@@ -142,15 +142,14 @@ serve(async (req: Request) => {
       }
 
       const { error } = await supabase
-        .from("creator_videos")
+        .from("videos")
         .update({
           mux_asset_id: asset.id as string,
           mux_playback_id: publicPlayback.id,
           mux_status: "ready",
-          duration_seconds: asset.duration
+          duration_sec: asset.duration
             ? Math.max(1, Math.round(asset.duration as number))
             : undefined,
-          mux_duration_seconds: asset.duration ? (asset.duration as number) : undefined,
         })
         .eq("id", videoId);
 
@@ -171,7 +170,7 @@ serve(async (req: Request) => {
       }
 
       await supabase
-        .from("creator_videos")
+        .from("videos")
         .update({ mux_status: "errored" })
         .eq("id", videoId);
 

@@ -233,7 +233,8 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                           ),
                           onPressed: () {
                             HapticFeedback.lightImpact();
-                            context.push('/connect/${widget.memberId}');
+                            final encodedName = Uri.encodeComponent(name);
+                            context.push('/connect/dm/${widget.memberId}?name=$encodedName');
                           },
                         ),
                         SizedBox(width: 8),

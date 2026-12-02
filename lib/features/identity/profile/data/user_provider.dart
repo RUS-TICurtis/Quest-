@@ -329,22 +329,8 @@ class UserNotifier extends AsyncNotifier<UserState> {
 
   Future<void> _refreshUserInBackground(String userId, UserState cachedUser) async {
     try {
-      var fresh = await _repository.getUser(userId);
+      final fresh = await _repository.getUser(userId);
       if (userId.isNotEmpty && fresh.onboardingCompleted) {
-        final cLevel = cachedUser.level;
-        final cXp = cachedUser.currentXp;
-        if (cLevel > fresh.level ||
-            (cLevel == fresh.level && cXp > fresh.currentXp)) {
-          var needed = 100;
-          for (var i = 1; i < cLevel; i++) {
-            needed = (needed * 1.25).toInt();
-          }
-          fresh = fresh.copyWith(
-            level: cLevel,
-            currentXp: cXp,
-            xpToNextLevel: needed,
-          );
-        }
         final localStorage = ref.read(localStorageServiceProvider);
         await localStorage.saveProfile(
           userId: userId,

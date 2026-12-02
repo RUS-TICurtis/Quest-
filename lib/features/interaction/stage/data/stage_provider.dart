@@ -402,10 +402,22 @@ class StageNotifier extends AsyncNotifier<StageState> {
 
   void toggleMic() {
     if (state.value != null) {
-      final newMicMuted = !state.value!.isMicMuted;
+      final current = state.value!;
+      final newMicMuted = !current.isMicMuted;
       _audioService.setMicrophoneMuted(newMicMuted);
+      final currentUserId = ref.read(authProvider).user?.id;
+      final updatedSpeakers = currentUserId == null
+          ? current.speakers
+          : current.speakers
+              .map((s) => s.id == currentUserId
+                  ? s.copyWith(isMuted: newMicMuted)
+                  : s)
+              .toList();
       state = AsyncData(
-        state.value!.copyWith(isMicMuted: newMicMuted),
+        current.copyWith(
+          isMicMuted: newMicMuted,
+          speakers: updatedSpeakers,
+        ),
       );
     }
   }

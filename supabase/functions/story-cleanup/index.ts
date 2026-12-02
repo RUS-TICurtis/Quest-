@@ -21,18 +21,28 @@ serve(async (req: Request) => {
 
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-    // 2. Query expired stories
-    // Stories created more than 24 hours ago
+    // 2. Query expired stories (both legacy `stories` table and `videos` with video_type='story')
+    const cutoffIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
     const { data: expiredStories, error: fetchError } = await supabase
       .from('stories')
       .select('id, media_url, mux_asset_id')
-      .lt('createdAt', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+      .lt('createdAt', cutoffIso);
 
     if (fetchError) {
       throw fetchError;
     }
 
-    if (!expiredStories || expiredStories.length === 0) {
+    const { data: expiredVideoStories, error: fetchVideoErr } = await supabase
+      .from('videos')
+      .select('id, mux_asset_id')
+      .eq('video_type', 'story')
+      .lt('created_at', cutoffIso);
+
+    if (fetchVideoErr) {
+      throw fetchVideoErr;
+    }
+
+    if ((!expiredStories || expiredStories.length === 0) && (!expiredVideoStories || expiredVideoStories.length === 0)) {
       return new Response(JSON.stringify({ message: "No expired stories found." }), {
         headers: { "Content-Type": "application/json" },
       });
@@ -47,8 +57,8 @@ serve(async (req: Request) => {
     const deletedIds = [];
     const errors = [];
 
-    // 3. Process each story
-    for (const story of expiredStories) {
+    // 3. Process each legacy story
+    for (const story of (expiredStories ?? [])) {
       try {
         // A. Delete from Mux if video
         if (story.mux_asset_id && muxTokenId && muxTokenSecret && muxTokenSecret !== 'dummy_secret') {
@@ -113,6 +123,31 @@ serve(async (req: Request) => {
       } catch (err) {
         console.error(`Failed to process story ${story.id}:`, err);
         errors.push({ id: story.id, error: String(err) });
+      }
+    }
+
+    // 4. Process expired video stories in `videos`
+    for (const vStory of (expiredVideoStories ?? [])) {
+      try {
+        if (vStory.mux_asset_id && muxTokenId && muxTokenSecret && muxTokenSecret !== 'dummy_secret') {
+          const muxAuth = btoa(`${muxTokenId}:${muxTokenSecret}`);
+          const muxRes = await fetch(`https://api.mux.com/video/v1/assets/${vStory.mux_asset_id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Basic ${muxAuth}` }
+          });
+          if (!muxRes.ok && muxRes.status !== 404) {
+            console.error(`Mux delete failed for ${vStory.mux_asset_id}:`, await muxRes.text());
+          }
+        }
+        const { error: delVidErr } = await supabase
+          .from('videos')
+          .delete()
+          .eq('id', vStory.id);
+        if (delVidErr) throw delVidErr;
+        deletedIds.push(vStory.id);
+      } catch (err) {
+        console.error(`Failed to process video story ${vStory.id}:`, err);
+        errors.push({ id: vStory.id, error: String(err) });
       }
     }
 

@@ -30,7 +30,7 @@ class SupabaseLeaderboardRepository implements LeaderboardRepository {
       final response = await _supabase
           .from('communities')
           .select()
-          .order('member_count', ascending: false)
+          .order('memberCount', ascending: false)
           .limit(20);
 
       final list = response as List<dynamic>;

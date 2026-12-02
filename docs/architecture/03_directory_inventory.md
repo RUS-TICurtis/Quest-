@@ -1,6 +1,8 @@
-_Last Modified: 2026-10-09_
+_Last Modified: 2026-12-02_
 
 ## 3. Directory & File Inventory (Exhaustive)
+
+> **Post-SMS Cleanup (2026-12-02)**: Removed `lib/core/sms/`, `lib/core/contacts/device_contacts_service.dart`, and `lib/features/interaction/connect/presentation/user_discovery_screen.dart`. Added `lib/features/interaction/messaging/presentation/widgets/chat_video_player_dialog.dart` and `supabase/migrations/20261202000000_audit_remediation.sql`.
 
 ```
 Quest/

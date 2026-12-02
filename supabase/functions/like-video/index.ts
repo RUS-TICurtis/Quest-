@@ -72,34 +72,13 @@ Deno.serve(async (req: Request) => {
 
   // ── Validate the video ─────────────────────────────────────────────────────
   const { data: video, error: videoErr } = await admin
-    .from("creator_videos")
-    .select("id, creator_id, like_count, title, status, deleted_at")
+    .from("videos")
+    .select("id, user_id, like_count, title")
     .eq("id", videoId)
     .single();
 
   if (videoErr || !video) {
     return err("Video not found", 404);
-  }
-  
-  if (video.deleted_at !== null) {
-    return err("Video is not available", 403);
-  }
-  
-  // Creators can like their own videos, subject to the same database-enforced once-limit as everyone else.
-
-  // ── Validate video status and user permissions ──────────────────────────────
-  if (video.status === "pending") {
-    const isCreator = video.creator_id === userId;
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("role")
-      .eq("id", userId)
-      .single();
-    const isAdminOrReviewer = profile?.role === "admin" || profile?.role === "reviewer";
-
-    if (!isCreator && !isAdminOrReviewer) {
-      return err("Unauthorized: Only the creator or an admin/reviewer can like/unlike pending videos", 403);
-    }
   }
 
   // ── Check current like state ───────────────────────────────────────────────
@@ -129,19 +108,11 @@ Deno.serve(async (req: Request) => {
         console.error("[like-video] Unlike failed:", deleteErr.message);
         return err("Internal server error", 500);
       }
-
-      // Update video_interactions
-      await admin
-        .from("video_interactions")
-        .upsert(
-          { user_id: userId, video_id: videoId, liked: false, updated_at: new Date().toISOString() },
-          { onConflict: "user_id,video_id" },
-        );
     }
 
     // Query the actual updated like_count from the db to be 100% accurate
     const { data: updatedVideo } = await admin
-      .from("creator_videos")
+      .from("videos")
       .select("like_count")
       .eq("id", videoId)
       .single();
@@ -161,7 +132,7 @@ Deno.serve(async (req: Request) => {
         // Unique violation means race condition — treat as already liked
         if (insertErr.code === "23505") {
           const { data: updatedVideo } = await admin
-            .from("creator_videos")
+            .from("videos")
             .select("like_count")
             .eq("id", videoId)
             .single();
@@ -171,22 +142,8 @@ Deno.serve(async (req: Request) => {
         return err("Internal server error", 500);
       }
 
-      // Update video_interactions
-      await admin
-        .from("video_interactions")
-        .upsert(
-          { user_id: userId, video_id: videoId, liked: true, updated_at: new Date().toISOString() },
-          { onConflict: "user_id,video_id" },
-        );
-
-      // Record activity
-      const { error: actErr } = await admin
-        .from("activities")
-        .insert({ user_id: userId, type: "like", reference_id: videoId });
-      if (actErr) console.warn("[like-video] Activity insert warn:", actErr.message);
-
       // ── Send notification to creator ────────────────────────────────────────
-      if (video.creator_id !== userId) {
+      if (video.user_id !== userId) {
         const { data: likerProfile } = await admin
           .from("profiles")
           .select("username, avatar_url")
@@ -196,12 +153,10 @@ Deno.serve(async (req: Request) => {
         const likerUsername = likerProfile?.username ?? "Someone";
 
         await admin.from("notifications").insert({
-          user_id: video.creator_id,
+          user_id: video.user_id,
           type: "video_like",
           title: "New like ❤️",
           body: `${likerUsername} liked your video${video.title ? ` "${video.title}"` : ""}`,
-          image_url: likerProfile?.avatar_url ?? null,
-          reference_id: videoId,
           metadata: {
             video_id: videoId,
             liker_id: userId,
@@ -213,7 +168,7 @@ Deno.serve(async (req: Request) => {
 
     // Query the actual updated like_count from the db to be 100% accurate
     const { data: updatedVideo } = await admin
-      .from("creator_videos")
+      .from("videos")
       .select("like_count")
       .eq("id", videoId)
       .single();

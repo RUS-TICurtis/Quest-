@@ -191,7 +191,8 @@ class SearchUserCard extends StatelessWidget {
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     onDismissKeyboard?.call();
-                    context.push('/connect/${user.id}');
+                    final encodedName = Uri.encodeComponent(user.name);
+                    context.push('/connect/dm/${user.id}?name=$encodedName');
                   },
                 ),
               ],

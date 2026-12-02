@@ -137,7 +137,11 @@ class SupabaseRadarRepository implements RadarRepository {
   Future<void> createBeacon(BeaconModel beacon) async {
     _localBeacons.insert(0, beacon);
     try {
-      await _supabase.from('beacons').insert(beacon.toJson());
+      final payload = Map<String, dynamic>.from(beacon.toJson());
+      if (beacon.id.startsWith('beacon_')) {
+        payload.remove('id');
+      }
+      await _supabase.from('beacons').insert(payload);
     } catch (_) {
       // Graceful local offline fallback
     }

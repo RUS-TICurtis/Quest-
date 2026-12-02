@@ -68,7 +68,7 @@ serve(async (req: Request) => {
   // Case A: mux_status='processing' with mux_asset_id set (normal stuck — Mux webhook missed)
   // Case B: mux_status='ready' but mux_playback_id is null (partial webhook — wrote status but not playback_id)
   const { data: stuckVideos, error: dbErr } = await supabase
-    .from("creator_videos")
+    .from("videos")
     .select("id, mux_asset_id, mux_playback_id, mux_status")
     .or(
       "and(mux_status.eq.processing,mux_asset_id.not.is.null)," +
@@ -121,12 +121,12 @@ serve(async (req: Request) => {
       return false;
     }
     const { error } = await supabase
-      .from("creator_videos")
+      .from("videos")
       .update({
         mux_asset_id: asset.id,
         mux_playback_id: pub.id,
         mux_status: "ready",
-        duration_seconds: asset.duration ? Math.round(asset.duration) : undefined,
+        duration_sec: asset.duration ? Math.round(asset.duration) : undefined,
       })
       .eq("id", videoId);
     if (error) {
