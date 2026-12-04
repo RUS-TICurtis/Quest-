@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -95,10 +96,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: colors.textPrimary),
                 decoration: InputDecoration(
                   labelText: 'New Password',
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  prefixIcon: const Icon(LucideIcons.lock),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      obscureNew ? Icons.visibility_off : Icons.visibility,
+                      obscureNew ? LucideIcons.eyeOff : LucideIcons.eye,
                     ),
                     onPressed: () =>
                         setModalState(() => obscureNew = !obscureNew),
@@ -112,10 +113,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: colors.textPrimary),
                 decoration: InputDecoration(
                   labelText: 'Confirm New Password',
-                  prefixIcon: const Icon(Icons.lock_outline),
+                  prefixIcon: const Icon(LucideIcons.lock),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      obscureConfirm ? Icons.visibility_off : Icons.visibility,
+                      obscureConfirm ? LucideIcons.eyeOff : LucideIcons.eye,
                     ),
                     onPressed: () =>
                         setModalState(() => obscureConfirm = !obscureConfirm),
@@ -256,7 +257,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       appBar: AppBar(
         title: const Text('Settings'),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
+          icon: const Icon(LucideIcons.arrowLeft),
           onPressed: () {
             HapticFeedback.lightImpact();
             if (context.canPop()) {
@@ -382,7 +383,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    icon: const Icon(LucideIcons.pencil, size: 18),
                     label: const Text(
                       'Edit Profile',
                       style: TextStyle(
@@ -409,7 +410,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildCard([
             ListTile(
               leading: Icon(
-                Icons.email_outlined,
+                LucideIcons.mail,
                 color: context.colors.questBlue,
               ),
               title: Text(
@@ -426,7 +427,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _buildDivider(),
             ListTile(
-              leading: Icon(Icons.lock_reset, color: context.colors.questBlue),
+              leading: Icon(LucideIcons.keyRound, color: context.colors.questBlue),
               title: Text(
                 'Change Password',
                 style: TextStyle(
@@ -439,7 +440,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: context.colors.textMuted, fontSize: 12),
               ),
               trailing: Icon(
-                Icons.chevron_right,
+                LucideIcons.chevronRight,
                 color: context.colors.textMuted,
               ),
               onTap: () {
@@ -450,7 +451,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             ListTile(
               leading: Icon(
-                Icons.visibility_outlined,
+                LucideIcons.eye,
                 color: context.colors.questBlue,
               ),
               title: Text(
@@ -465,7 +466,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: context.colors.textMuted, fontSize: 12),
               ),
               trailing: Icon(
-                Icons.chevron_right,
+                LucideIcons.chevronRight,
                 color: context.colors.textMuted,
               ),
               onTap: () {
@@ -487,7 +488,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _buildDivider(),
             SwitchListTile.adaptive(
-              secondary: Icon(Icons.done_all, color: context.colors.questBlue),
+              secondary: Icon(LucideIcons.checkCheck, color: context.colors.questBlue),
               value: _readReceipts,
               title: Text(
                 'Read Receipts',
@@ -518,7 +519,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildCard([
             ListTile(
               leading: Icon(
-                Icons.brightness_4_outlined,
+                LucideIcons.moon,
                 color: context.colors.gold,
               ),
               title: Text(
@@ -533,7 +534,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: context.colors.textMuted, fontSize: 12),
               ),
               trailing: Icon(
-                Icons.chevron_right,
+                LucideIcons.chevronRight,
                 color: context.colors.textMuted,
               ),
               onTap: () => _showPaletteModal(context),
@@ -596,7 +597,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                           child: isSelected
                               ? const Icon(
-                                  Icons.check,
+                                  LucideIcons.check,
                                   color: Colors.white,
                                   size: 22,
                                 )
@@ -610,7 +611,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
             _buildDivider(),
             SwitchListTile.adaptive(
-              secondary: Icon(Icons.vibration, color: context.colors.questBlue),
+              secondary: Icon(LucideIcons.vibrate, color: context.colors.questBlue),
               value: _hapticFeedback,
               title: Text(
                 'Tactile Haptics',
@@ -641,7 +642,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildCard([
             SwitchListTile.adaptive(
               secondary: Icon(
-                Icons.chat_bubble_outline,
+                LucideIcons.messageCircle,
                 color: context.colors.questBlue,
               ),
               value: _directMessages,
@@ -662,7 +663,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             SwitchListTile.adaptive(
               secondary: Icon(
-                Icons.groups_outlined,
+                LucideIcons.users,
                 color: context.colors.questBlue,
               ),
               value: _groupMessages,
@@ -683,7 +684,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             SwitchListTile.adaptive(
               secondary: Icon(
-                Icons.event_available,
+                LucideIcons.calendarCheck,
                 color: context.colors.questBlue,
               ),
               value: _eventAlerts,
@@ -708,7 +709,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             SwitchListTile.adaptive(
               secondary: Icon(
-                Icons.military_tech_outlined,
+                LucideIcons.award,
                 color: context.colors.questBlue,
               ),
               value: _questReminders,
@@ -729,7 +730,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             SwitchListTile.adaptive(
               secondary: Icon(
-                Icons.volume_up_outlined,
+                LucideIcons.volume2,
                 color: context.colors.questBlue,
               ),
               value: _soundEnabled,
@@ -757,7 +758,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildSectionHeader('Data & Storage'),
           _buildCard([
             SwitchListTile.adaptive(
-              secondary: Icon(Icons.wifi, color: context.colors.questBlue),
+              secondary: Icon(LucideIcons.wifi, color: context.colors.questBlue),
               value: _autoDownloadWifiOnly,
               title: Text(
                 'Auto-Download on Wi-Fi Only',
@@ -780,7 +781,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             _buildDivider(),
             ListTile(
               leading: Icon(
-                Icons.cleaning_services_outlined,
+                LucideIcons.eraser,
                 color: context.colors.questBlue,
               ),
               title: Text(
@@ -795,7 +796,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: context.colors.textMuted, fontSize: 12),
               ),
               trailing: Icon(
-                Icons.chevron_right,
+                LucideIcons.chevronRight,
                 color: context.colors.textMuted,
               ),
               onTap: () async {
@@ -827,7 +828,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           _buildCard([
             ListTile(
               leading: Icon(
-                Icons.admin_panel_settings,
+                LucideIcons.shieldCheck,
                 color: context.colors.emerald,
               ),
               title: Text(
@@ -842,7 +843,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 style: TextStyle(color: context.colors.textMuted, fontSize: 12),
               ),
               trailing: Icon(
-                Icons.chevron_right,
+                LucideIcons.chevronRight,
                 color: context.colors.textMuted,
               ),
               onTap: () {
@@ -859,7 +860,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           // ==========================================
           _buildCard([
             ListTile(
-              leading: Icon(Icons.logout, color: context.colors.crimson),
+              leading: Icon(LucideIcons.logOut, color: context.colors.crimson),
               title: Text(
                 'Sign Out',
                 style: TextStyle(
@@ -958,13 +959,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   style: TextStyle(color: context.colors.textPrimary),
                 ),
                 leading: Icon(
-                  Icons.color_lens,
+                  LucideIcons.palette,
                   color: t == _selectedTheme
                       ? context.colors.gold
                       : context.colors.questBlue,
                 ),
                 trailing: t == _selectedTheme
-                    ? Icon(Icons.check_circle, color: context.colors.gold)
+                    ? Icon(LucideIcons.circleCheck, color: context.colors.gold)
                     : null,
                 onTap: () {
                   HapticFeedback.lightImpact();

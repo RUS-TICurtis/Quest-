@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 
 class CameraTopBar extends StatelessWidget {
@@ -37,7 +38,7 @@ class CameraTopBar extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Icons.close,
+                    LucideIcons.x,
                     color: Colors.white,
                     size: 22,
                   ),
@@ -88,7 +89,7 @@ class CameraTopBar extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.music_note,
+                          LucideIcons.music,
                           color: Colors.white,
                           size: 17,
                         ),

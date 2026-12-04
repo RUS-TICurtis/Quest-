@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/video/feed_video_pool.dart';
@@ -153,7 +154,7 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
-                                    Icons.play_arrow,
+                                    LucideIcons.play,
                                     size: 64,
                                     color: Colors.white,
                                   ),

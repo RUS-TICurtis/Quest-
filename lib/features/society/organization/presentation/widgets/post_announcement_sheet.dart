@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/shared/widgets/quest_button.dart';
@@ -144,7 +145,7 @@ class _PostAnnouncementSheetState extends ConsumerState<PostAnnouncementSheet> {
 
             Row(
               children: [
-                Icon(Icons.campaign, color: context.colors.crimson, size: 26),
+                Icon(LucideIcons.megaphone, color: context.colors.crimson, size: 26),
                 SizedBox(width: 10),
                 Text(
                   'Broadcast Announcement',
@@ -239,7 +240,7 @@ class _PostAnnouncementSheetState extends ConsumerState<PostAnnouncementSheet> {
               label: 'Send Broadcast (+50 Host XP)',
               variant: QuestButtonVariant.primary,
               isFullWidth: true,
-              icon: Icons.send_rounded,
+              icon: LucideIcons.send,
               onPressed: _submit,
             ),
           ],

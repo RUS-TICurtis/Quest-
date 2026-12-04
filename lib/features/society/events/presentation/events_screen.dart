@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,7 +38,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
         iconTheme: IconThemeData(color: Colors.white),
         actions: [
           IconButton(
-            icon: Icon(Icons.radar, color: context.colors.emerald),
+            icon: Icon(LucideIcons.radar, color: context.colors.emerald),
             tooltip: 'Participation Radar',
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -45,7 +46,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             },
           ),
           IconButton(
-            icon: Icon(Icons.mic, color: context.colors.crimson),
+            icon: Icon(LucideIcons.mic, color: context.colors.crimson),
             tooltip: 'Live Stage Room',
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -58,7 +59,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
             },
           ),
           IconButton(
-            icon: Icon(Icons.add, color: Colors.white),
+            icon: Icon(LucideIcons.plus, color: Colors.white),
             tooltip: 'Host Event',
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -74,7 +75,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.event_busy, color: Colors.white54, size: 64),
+                  Icon(LucideIcons.calendarX, color: Colors.white54, size: 64),
                   SizedBox(height: 16),
                   Text(
                     'No events found',
@@ -256,7 +257,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
           SizedBox(height: 8),
           Row(
             children: [
-              Icon(Icons.location_on, color: Colors.white70, size: 16),
+              Icon(LucideIcons.mapPin, color: Colors.white70, size: 16),
               SizedBox(width: 4),
               Expanded(
                 child: Text(
@@ -309,7 +310,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: IconButton(
-                  icon: Icon(Icons.info_outline, color: Colors.white),
+                  icon: Icon(LucideIcons.info, color: Colors.white),
                   onPressed: () {
                     HapticFeedback.selectionClick();
                     context.push('/events/${event.id}');

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -101,7 +102,7 @@ class _LandingScreenState extends State<LandingScreen>
                           ],
                         ),
                         child: const Icon(
-                          Icons.group_add,
+                          LucideIcons.userPlus,
                           color: AppColors.textPrimary,
                           size: 20,
                         ),
@@ -149,7 +150,7 @@ class _LandingScreenState extends State<LandingScreen>
                   QuestButton(
                     label: 'Continue',
                     isFullWidth: true,
-                    icon: Icons.arrow_forward_rounded,
+                    icon: LucideIcons.arrowRight,
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       context.push('/login');
@@ -161,9 +162,9 @@ class _LandingScreenState extends State<LandingScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                     children: [
-                      _featureChip(Icons.people, 'Communities'),
-                      _featureChip(Icons.emoji_events, 'Reputation'),
-                      _featureChip(Icons.auto_awesome, 'AI Coach'),
+                      _featureChip(LucideIcons.users, 'Communities'),
+                      _featureChip(LucideIcons.trophy, 'Reputation'),
+                      _featureChip(LucideIcons.sparkles, 'AI Coach'),
                     ],
                   ),
 

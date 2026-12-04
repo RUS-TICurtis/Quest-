@@ -1,3 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,9 +32,12 @@ class StoriesBar extends ConsumerWidget {
     final List<StoryItem> groupedOtherStories = [];
     final seenAuthors = <String>{};
     for (var s in otherStories) {
-      if (!seenAuthors.contains(s.authorName)) {
+      final authorKey = (s.authorId != null && s.authorId!.isNotEmpty)
+          ? s.authorId!
+          : s.authorName;
+      if (!seenAuthors.contains(authorKey)) {
         groupedOtherStories.add(s);
-        seenAuthors.add(s.authorName);
+        seenAuthors.add(authorKey);
       }
     }
     
@@ -126,7 +131,7 @@ class StoriesBar extends ConsumerWidget {
                             ),
                           ),
                           child: Icon(
-                            hasMyStories ? Icons.camera_alt : Icons.add,
+                            hasMyStories ? LucideIcons.camera : LucideIcons.plus,
                             color: Colors.white,
                             size: hasMyStories ? 13 : 16,
                           ),
@@ -196,10 +201,12 @@ class StoriesBar extends ConsumerWidget {
                     child:
                         story.authorAvatar != null &&
                             story.authorAvatar!.isNotEmpty
-                        ? Image.network(
-                            story.authorAvatar!,
+                        ? CachedNetworkImage(
+                            imageUrl: story.authorAvatar!,
                             fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
+                            memCacheWidth: 160,
+                            maxWidthDiskCache: 240,
+                            errorWidget: (context, url, error) =>
                                 _buildFallbackIcon(story, context),
                           )
                         : _buildFallbackIcon(story, context),
@@ -240,28 +247,34 @@ class StoriesBar extends ConsumerWidget {
   Widget _buildMyStoryAvatar(StoryItem story, BuildContext context, String? currentUserName) {
     final effectiveName = currentUserName ?? story.authorName;
     if (story.muxPlaybackId != null && story.muxPlaybackId!.isNotEmpty) {
-      return Image.network(
-        'https://image.mux.com/${story.muxPlaybackId}/thumbnail.jpg',
+      return CachedNetworkImage(
+        imageUrl: 'https://image.mux.com/${story.muxPlaybackId}/thumbnail.jpg?width=240',
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        memCacheWidth: 160,
+        maxWidthDiskCache: 240,
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     } else if (story.content != null && story.content!.startsWith('http')) {
-      return Image.network(
-        story.content!,
+      return CachedNetworkImage(
+        imageUrl: story.content!,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        memCacheWidth: 160,
+        maxWidthDiskCache: 240,
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     } else if (story.authorAvatar != null && story.authorAvatar!.isNotEmpty) {
-      return Image.network(
-        story.authorAvatar!,
+      return CachedNetworkImage(
+        imageUrl: story.authorAvatar!,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        memCacheWidth: 160,
+        maxWidthDiskCache: 240,
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
       );
     }
     return AppAvatar(name: effectiveName, radius: 35);

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -103,7 +104,7 @@ class QuestPickerSheet {
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
-                              Icons.military_tech_outlined,
+                              LucideIcons.award,
                               color: AppColors.gold,
                               size: 22,
                             ),
@@ -127,7 +128,7 @@ class QuestPickerSheet {
                           ),
                           trailing: isSelected
                               ? Icon(
-                                  Icons.check_circle,
+                                  LucideIcons.circleCheck,
                                   color: context.colors.questBlue,
                                 )
                               : null,

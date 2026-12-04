@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,7 +78,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         backgroundColor: context.colors.card,
         content: Row(
           children: [
-            Icon(Icons.check_circle, color: context.colors.emerald),
+            Icon(LucideIcons.circleCheck, color: context.colors.emerald),
             SizedBox(width: 10),
             Text('Story published to community reel! +50 XP'),
           ],
@@ -104,7 +105,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
         backgroundColor: context.colors.surface,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.close, color: context.colors.textPrimary),
+          icon: Icon(LucideIcons.x, color: context.colors.textPrimary),
           onPressed: () {
             HapticFeedback.lightImpact();
             if (context.canPop()) {
@@ -134,7 +135,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                 ),
                 padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               ),
-              icon: Icon(Icons.send_rounded, size: 16),
+              icon: Icon(LucideIcons.send, size: 16),
               label: Text(
                 'Publish',
                 style: TextStyle(fontWeight: FontWeight.bold),
@@ -240,7 +241,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.visibility_off,
+                                  LucideIcons.eyeOff,
                                   color: context.colors.gold,
                                   size: 12,
                                 ),
@@ -299,7 +300,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                                 child: Column(
                                   children: [
                                     Icon(
-                                      Icons.touch_app,
+                                      LucideIcons.pointer,
                                       color: context.colors.textPrimary70,
                                       size: 24,
                                     ),
@@ -363,7 +364,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
                         Row(
                           children: [
                             Icon(
-                              Icons.bolt,
+                              LucideIcons.zap,
                               color: context.colors.gold,
                               size: 14,
                             ),
@@ -501,7 +502,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(Icons.groups, color: context.colors.questBlue, size: 20),
+                  Icon(LucideIcons.users, color: context.colors.questBlue, size: 20),
                   SizedBox(width: 10),
                   Text(
                     'Target Guild:',
@@ -553,7 +554,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
               child: Row(
                 children: [
                   Icon(
-                    Icons.visibility_off,
+                    LucideIcons.eyeOff,
                     color: context.colors.gold,
                     size: 20,
                   ),

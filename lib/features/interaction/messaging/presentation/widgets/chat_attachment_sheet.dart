@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -82,31 +83,31 @@ class ChatAttachmentSheet extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
                 _buildOption(
-                  icon: Icons.photo_library_rounded,
+                  icon: LucideIcons.images,
                   color: colors.questBlue,
                   label: 'Gallery',
                   onTap: onPickGallery,
                 ),
                 _buildOption(
-                  icon: Icons.insert_drive_file_rounded,
+                  icon: LucideIcons.file,
                   color: AppColors.emerald,
                   label: 'File',
                   onTap: onSendFile,
                 ),
                 _buildOption(
-                  icon: Icons.poll_rounded,
+                  icon: LucideIcons.barChart2,
                   color: AppColors.gold,
                   label: 'Poll',
                   onTap: onCreatePoll,
                 ),
                 _buildOption(
-                  icon: Icons.location_on_rounded,
+                  icon: LucideIcons.mapPin,
                   color: AppColors.coral,
                   label: 'Location',
                   onTap: onSendLocation,
                 ),
                 _buildOption(
-                  icon: Icons.person_rounded,
+                  icon: LucideIcons.user,
                   color: const Color(0xFFAF52DE),
                   label: 'Contact',
                   onTap: onSendContact,

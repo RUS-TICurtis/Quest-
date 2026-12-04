@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,10 +25,10 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
   late TabController _tabController;
 
   final List<_ConnectTabItem> _tabs = const [
-    _ConnectTabItem(title: 'Chats', icon: Icons.chat_bubble_outline_rounded),
-    _ConnectTabItem(title: 'Guilds', icon: Icons.groups_outlined),
-    _ConnectTabItem(title: 'Events', icon: Icons.event_outlined),
-    _ConnectTabItem(title: 'Radar', icon: Icons.radar_rounded),
+    _ConnectTabItem(title: 'Chats', icon: LucideIcons.messageCircle),
+    _ConnectTabItem(title: 'Guilds', icon: LucideIcons.users),
+    _ConnectTabItem(title: 'Events', icon: LucideIcons.calendar),
+    _ConnectTabItem(title: 'Radar', icon: LucideIcons.radar),
   ];
 
   @override
@@ -94,7 +95,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                   backgroundColor: context.colors.questBlue,
                   elevation: 4,
                   child: const Icon(
-                    Icons.auto_awesome,
+                    LucideIcons.sparkles,
                     color: Colors.white,
                     size: 24,
                   ),
@@ -109,7 +110,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
                   backgroundColor: context.colors.questBlue,
                   elevation: 4,
                   child: const Icon(
-                    Icons.edit_rounded,
+                    LucideIcons.pencil,
                     color: Colors.white,
                     size: 24,
                   ),

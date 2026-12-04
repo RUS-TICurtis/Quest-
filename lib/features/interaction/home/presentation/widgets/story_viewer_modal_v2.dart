@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,8 @@ import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 import 'package:quest/core/utils/time_utils.dart';
 import 'package:quest/shared/widgets/expandable_caption.dart';
 import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/features/interaction/home/presentation/widgets/story_stream_video_player.dart';
 import 'package:quest/shared/widgets/in_app_share_sheet.dart';
 
 class _UserStoryGroup {
@@ -143,15 +146,18 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
           );
         }
 
-        // For Mux streams, high.mp4 progressive video is faster and more reliable
+        // Stream adaptive HLS directly without downloading full MP4s to disk
         final url = hasPlaybackId
-            ? 'https://stream.mux.com/${s.muxPlaybackId!}/high.mp4'
+            ? 'https://stream.mux.com/${s.muxPlaybackId!}.m3u8'
             : s.videoUrl!;
 
-        return sv.StoryItem.pageVideo(
-          url,
-          controller: _storyControllers[groupIndex],
-          key: ValueKey(s.id),
+        return sv.StoryItem(
+          StoryStreamVideoPlayer(
+            key: ValueKey(s.id),
+            streamUrl: url,
+            controller: _storyControllers[groupIndex],
+          ),
+          duration: const Duration(seconds: 15),
         );
       } else if (s.content != null && s.content!.isNotEmpty) {
         if (isLocal) {
@@ -295,7 +301,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                       const Spacer(),
                       if (currentAppStory.isMe)
                         IconButton(
-                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                          icon: const Icon(LucideIcons.trash2, color: Colors.redAccent),
                           tooltip: 'Delete story',
                           onPressed: () {
                             HapticFeedback.heavyImpact();
@@ -303,7 +309,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                           },
                         ),
                       IconButton(
-                        icon: const Icon(Icons.share_outlined, color: Colors.white),
+                        icon: const Icon(LucideIcons.share2, color: Colors.white),
                         tooltip: 'Share story',
                         onPressed: () {
                           HapticFeedback.lightImpact();
@@ -318,7 +324,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                         },
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close, color: Colors.white),
+                        icon: const Icon(LucideIcons.x, color: Colors.white),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -367,7 +373,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
-                          Icons.visibility_outlined,
+                          LucideIcons.eye,
                           color: Colors.white,
                           size: 15,
                         ),
@@ -521,7 +527,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                 ),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close, color: Colors.white54, size: 18),
+                  icon: const Icon(LucideIcons.x, color: Colors.white54, size: 18),
                   onPressed: () => Navigator.pop(sheetCtx),
                 ),
               ],
@@ -552,7 +558,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                 ),
                 const SizedBox(width: 8),
                 IconButton(
-                  icon: const Icon(Icons.send_rounded, color: Color(0xFF2AABEE)),
+                  icon: const Icon(LucideIcons.send, color: Color(0xFF2AABEE)),
                   onPressed: () async {
                     final text = textCtrl.text.trim();
                     if (text.isNotEmpty) {
@@ -585,22 +591,23 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
   }
 
   void _confirmDeleteStory(BuildContext context, String storyId) {
+    final colors = context.colors;
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF17212B),
-        title: const Text('Delete Story?', style: TextStyle(color: Colors.white)),
-        content: const Text(
+        backgroundColor: colors.surface,
+        title: Text('Delete Story?', style: TextStyle(color: colors.textPrimary)),
+        content: Text(
           'Are you sure you want to delete this story? It will be removed immediately.',
-          style: TextStyle(color: Colors.white70),
+          style: TextStyle(color: colors.textSecondary),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel', style: TextStyle(color: Colors.white54)),
+            child: Text('Cancel', style: TextStyle(color: colors.textMuted)),
           ),
           ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+            style: ElevatedButton.styleFrom(backgroundColor: colors.crimson),
             onPressed: () {
               Navigator.pop(dialogCtx);
               ref.read(sp.storiesProvider.notifier).deleteStory(storyId);

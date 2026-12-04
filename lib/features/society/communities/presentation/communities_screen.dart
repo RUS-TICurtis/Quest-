@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,7 +54,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen>
       backgroundColor: context.colors.background,
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: context.colors.crimson,
-        icon: const Icon(Icons.mic_rounded, color: Colors.white),
+        icon: const Icon(LucideIcons.mic, color: Colors.white),
         label: const Text(
           'Host Stage',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -77,7 +78,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen>
               ),
               actions: [
                 IconButton(
-                  icon: Icon(Icons.search, color: context.colors.textPrimary),
+                  icon: Icon(LucideIcons.search, color: context.colors.textPrimary),
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     context.push('/explore/search');
@@ -152,7 +153,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.people_outline, color: context.colors.textMuted, size: 48),
+            Icon(LucideIcons.users, color: context.colors.textMuted, size: 48),
             const SizedBox(height: 16),
             Text(
               'No communities found',
@@ -257,7 +258,7 @@ class _CommunitiesScreenState extends ConsumerState<CommunitiesScreen>
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      Icon(Icons.people, color: Colors.white.withValues(alpha: 0.7), size: 14),
+                      Icon(LucideIcons.users, color: Colors.white.withValues(alpha: 0.7), size: 14),
                       const SizedBox(width: 4),
                       Text(
                         '${community.memberCount} members',

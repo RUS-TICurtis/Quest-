@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -71,7 +72,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
               child: Row(
                 children: [
                   IconButton(
-                    icon: Icon(Icons.arrow_back, color: AppColors.textPrimary),
+                    icon: Icon(LucideIcons.arrowLeft, color: AppColors.textPrimary),
                     onPressed: () {
                       HapticFeedback.lightImpact();
                       if (context.canPop()) {
@@ -129,7 +130,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.radar, color: AppColors.questBlue, size: 16),
+                        Icon(LucideIcons.radar, color: AppColors.questBlue, size: 16),
                         SizedBox(width: 6),
                         Text(
                           radarState.nearbyMembers.isEmpty
@@ -241,7 +242,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           ],
                         ),
                         child: Icon(
-                          Icons.person,
+                          LucideIcons.user,
                           color: AppColors.textPrimary,
                           size: 16,
                         ),
@@ -372,7 +373,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                       ),
                                       child: const Center(
                                         child: Icon(
-                                          Icons.podcasts_rounded,
+                                          LucideIcons.podcast,
                                           color: Colors.white,
                                           size: 18,
                                         ),
@@ -394,7 +395,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(
-                                  Icons.radar_rounded,
+                                  LucideIcons.radar,
                                   size: 40,
                                   color: AppColors.textMuted.withValues(alpha: 0.6),
                                 ),
@@ -483,7 +484,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                           content: Row(
                             children: [
                               const Icon(
-                                Icons.check_circle,
+                                LucideIcons.circleCheck,
                                 color: AppColors.emerald,
                               ),
                               const SizedBox(width: 10),
@@ -505,7 +506,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
         backgroundColor: AppColors.coral,
         foregroundColor: Colors.white,
         elevation: 6,
-        icon: const Icon(Icons.podcasts_rounded, size: 20),
+        icon: const Icon(LucideIcons.podcast, size: 20),
         label: const Text(
           'Drop Beacon',
           style: TextStyle(fontWeight: FontWeight.bold, letterSpacing: 0.3),

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,7 +141,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
         backgroundColor: colors.surface,
         elevation: 0.5,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: () => context.pop(),
         ),
         title: Column(
@@ -207,7 +208,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.groups_rounded,
+                    LucideIcons.users,
                     color: colors.questBlue,
                     size: 26,
                   ),
@@ -266,7 +267,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
-                                  Icons.close,
+                                  LucideIcons.x,
                                   size: 10,
                                   color: Colors.white,
                                 ),
@@ -315,7 +316,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search people...',
                   hintStyle: TextStyle(color: colors.textMuted, fontSize: 13),
-                  prefixIcon: Icon(Icons.search, color: colors.textMuted, size: 18),
+                  prefixIcon: Icon(LucideIcons.search, color: colors.textMuted, size: 18),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 8),
                 ),
@@ -389,7 +390,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                               ),
                               child: isSelected
                                   ? const Icon(
-                                      Icons.check,
+                                      LucideIcons.check,
                                       size: 15,
                                       color: Colors.white,
                                     )

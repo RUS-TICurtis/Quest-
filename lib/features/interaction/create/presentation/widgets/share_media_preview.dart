@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -72,7 +73,7 @@ class ShareMediaPreview extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.edit_note, color: Colors.white, size: 14),
+                      Icon(LucideIcons.squarePen, color: Colors.white, size: 14),
                       SizedBox(width: 4),
                       Text(
                         'TEXT EXPERIENCE',
@@ -87,7 +88,7 @@ class ShareMediaPreview extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.refresh, color: Colors.white),
+                  icon: const Icon(LucideIcons.refreshCw, color: Colors.white),
                   tooltip: 'Retake / edit text',
                   onPressed: onRetake,
                 ),
@@ -153,7 +154,7 @@ class ShareMediaPreview extends StatelessWidget {
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Icons.play_arrow,
+                    LucideIcons.play,
                     size: 40,
                     color: Colors.white,
                   ),
@@ -179,7 +180,7 @@ class ShareMediaPreview extends StatelessWidget {
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.replay, color: Colors.white, size: 14),
+                      Icon(LucideIcons.rotateCcw, color: Colors.white, size: 14),
                       SizedBox(width: 4),
                       Text(
                         'Retake',
@@ -209,7 +210,7 @@ class ShareMediaPreview extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      isMuted ? Icons.volume_off : Icons.volume_up,
+                      isMuted ? LucideIcons.volumeX : LucideIcons.volume2,
                       color: Colors.white,
                       size: 18,
                     ),
@@ -244,7 +245,7 @@ class ShareMediaPreview extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.image_not_supported_outlined,
+                            Icon(LucideIcons.imageOff,
                                 size: 48, color: context.colors.textMuted),
                             const SizedBox(height: 8),
                             Text('Photo Preview',
@@ -262,7 +263,7 @@ class ShareMediaPreview extends StatelessWidget {
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            Icon(Icons.image_not_supported_outlined,
+                            Icon(LucideIcons.imageOff,
                                 size: 48, color: context.colors.textMuted),
                             const SizedBox(height: 8),
                             Text('Photo Preview',
@@ -277,7 +278,7 @@ class ShareMediaPreview extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.image, size: 48, color: context.colors.textMuted),
+                  Icon(LucideIcons.image, size: 48, color: context.colors.textMuted),
                   const SizedBox(height: 8),
                   Text('Media Preview',
                       style: TextStyle(color: context.colors.textMuted)),
@@ -304,7 +305,7 @@ class ShareMediaPreview extends StatelessWidget {
                 child: const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.replay, color: Colors.white, size: 14),
+                    Icon(LucideIcons.rotateCcw, color: Colors.white, size: 14),
                     SizedBox(width: 4),
                     Text(
                       'Retake',

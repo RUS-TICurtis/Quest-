@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -254,7 +255,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                           ],
                         ),
                         child: const Icon(
-                          Icons.camera_alt_rounded,
+                          LucideIcons.camera,
                           size: 20,
                           color: Colors.white,
                         ),
@@ -293,7 +294,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     _buildTextField(
                       controller: _nameController,
                       label: 'Full Name',
-                      icon: Icons.person_outline_rounded,
+                      icon: LucideIcons.user,
                       textCapitalization: TextCapitalization.words,
                       validator: (val) => val == null || val.trim().isEmpty
                           ? 'Name cannot be empty'
@@ -303,7 +304,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     _buildTextField(
                       controller: _usernameController,
                       label: 'Username',
-                      icon: Icons.alternate_email_rounded,
+                      icon: LucideIcons.atSign,
                       prefixText: '@',
                       validator: (val) {
                         if (val == null || val.trim().isEmpty) {
@@ -319,7 +320,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     _buildTextField(
                       controller: _bioController,
                       label: 'Bio',
-                      icon: Icons.notes_rounded,
+                      icon: LucideIcons.fileText,
                       maxLines: 3,
                       maxLength: 150,
                     ),
@@ -338,7 +339,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 child: _buildTextField(
                   initialValue: email,
                   label: 'Account Email',
-                  icon: Icons.email_outlined,
+                  icon: LucideIcons.mail,
                   readOnly: true,
                   showBorder: false,
                 ),

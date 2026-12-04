@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -89,7 +90,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
         backgroundColor: colors.background,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: () {
             HapticFeedback.lightImpact();
             context.pop();
@@ -119,7 +120,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
         actions: [
           IconButton(
             icon: Icon(
-              _sortAlphabetical ? Icons.sort_by_alpha_rounded : Icons.sort_rounded,
+              _sortAlphabetical ? LucideIcons.arrowDownAZ : LucideIcons.arrowUpDown,
               color: colors.textPrimary,
             ),
             tooltip: _sortAlphabetical ? 'Sorted Alphabetically' : 'Sorted by Last Seen',
@@ -136,7 +137,7 @@ class _NewMessageScreenState extends ConsumerState<NewMessageScreen> {
         shape: const CircleBorder(),
         elevation: 4,
         onPressed: () => AddContactDialog.show(context),
-        child: const Icon(Icons.person_add_rounded, size: 24),
+        child: const Icon(LucideIcons.userPlus, size: 24),
       ),
       body: CustomScrollView(
         slivers: [

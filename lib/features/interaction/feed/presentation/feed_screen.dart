@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -14,7 +15,9 @@ import 'package:quest/features/interaction/feed/presentation/widgets/comments_sh
 import 'package:quest/shared/widgets/in_app_share_sheet.dart';
 
 class FeedScreen extends ConsumerStatefulWidget {
-  const FeedScreen({super.key});
+  final int initialIndex;
+
+  const FeedScreen({super.key, this.initialIndex = 0});
 
   @override
   ConsumerState<FeedScreen> createState() => _FeedScreenState();
@@ -103,7 +106,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.videocam_outlined,
+                        LucideIcons.video,
                         size: 48,
                         color: context.colors.questBlue,
                       ),
@@ -144,7 +147,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                         HapticFeedback.lightImpact();
                         context.push('/create');
                       },
-                      icon: const Icon(Icons.add, size: 20),
+                      icon: const Icon(LucideIcons.plus, size: 20),
                       label: const Text(
                         'Create Experience',
                         style: TextStyle(fontWeight: FontWeight.bold),
@@ -162,6 +165,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
               return VideoFeed<CreatorVideo>(
                 poolProvider: feedVideoPoolProvider,
                 items: videos,
+                initialIndex: widget.initialIndex.clamp(0, videos.length - 1),
                 urlBuilder: (video) {
                   if (video.muxPlaybackId != null &&
                       video.muxPlaybackId!.isNotEmpty) {
@@ -184,7 +188,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(Icons.error_outline, color: Colors.white54, size: 40),
+                      const Icon(LucideIcons.circleAlert, color: Colors.white54, size: 40),
                       const SizedBox(height: 8),
                       const Text(
                         'Video unavailable',
@@ -218,7 +222,7 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                             return Transform.scale(
                               scale: scale,
                               child: const Icon(
-                                Icons.favorite,
+                                LucideIcons.heart,
                                 color: Colors.redAccent,
                                 size: 100,
                                 shadows: [
@@ -290,20 +294,20 @@ class _FeedScreenState extends ConsumerState<FeedScreen> {
                     child: Column(
                       children: [
                         _buildActionIcon(
-                          video.isLiked ? Icons.favorite : Icons.favorite_border,
+                          video.isLiked ? LucideIcons.heart : LucideIcons.heart,
                           '${video.likeCount}',
                           color: video.isLiked ? Colors.redAccent : Colors.white,
                           onTap: () => _handleLike(video),
                         ),
                         const SizedBox(height: 16),
                         _buildActionIcon(
-                          Icons.chat_bubble_outline,
+                          LucideIcons.messageCircle,
                           '${video.commentCount}',
                           onTap: () => _handleComment(video),
                         ),
                         const SizedBox(height: 16),
                         _buildActionIcon(
-                          Icons.share_outlined,
+                          LucideIcons.share2,
                           video.shareCount > 0 ? '${video.shareCount}' : 'Share',
                           onTap: () => _handleShare(video),
                         ),

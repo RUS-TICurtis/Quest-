@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/features/society/communities/data/community_post.dart';
 import 'package:quest/features/society/communities/data/communities_provider.dart';
@@ -74,19 +75,19 @@ class CommunityPostCard extends StatelessWidget {
           Row(
             children: [
               _buildAction(
-                icon: Icons.arrow_upward_rounded,
+                icon: LucideIcons.arrowUp,
                 label: post.upvotes.toString(),
                 color: community.accentColor,
               ),
               SizedBox(width: 16),
               _buildAction(
-                icon: Icons.chat_bubble_outline_rounded,
+                icon: LucideIcons.messageCircle,
                 label: post.commentCount.toString(),
                 color: context.colors.textMuted,
               ),
               Spacer(),
               Icon(
-                Icons.share_outlined,
+                LucideIcons.share2,
                 size: 16,
                 color: context.colors.textMuted,
               ),

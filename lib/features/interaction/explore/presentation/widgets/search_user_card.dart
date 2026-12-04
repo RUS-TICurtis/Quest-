@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -46,7 +46,7 @@ class SearchTrustBadge extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.shield, size: 10, color: badgeColor),
+          Icon(LucideIcons.shield, size: 10, color: badgeColor),
           const SizedBox(width: 3),
           Text(
             score.toStringAsFixed(1),
@@ -184,7 +184,7 @@ class SearchUserCard extends StatelessWidget {
                 // Action: Chat Icon
                 IconButton(
                   icon: Icon(
-                    CupertinoIcons.chat_bubble_2_fill,
+                    LucideIcons.messageCircle,
                     color: context.colors.questBlue,
                     size: 22,
                   ),

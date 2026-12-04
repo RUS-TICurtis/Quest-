@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -126,7 +127,7 @@ class ChatMessageContextMenu extends StatelessWidget {
 
           ListTile(
             leading: Icon(
-              Icons.reply_rounded,
+              LucideIcons.reply,
               color: primaryColor,
             ),
             title: Text(
@@ -138,7 +139,7 @@ class ChatMessageContextMenu extends StatelessWidget {
           if (onEdit != null)
             ListTile(
               leading: Icon(
-                Icons.edit_rounded,
+                LucideIcons.pencil,
                 color: primaryColor,
               ),
               title: Text(
@@ -148,7 +149,7 @@ class ChatMessageContextMenu extends StatelessWidget {
               onTap: onEdit,
             ),
           ListTile(
-            leading: Icon(Icons.copy_rounded, color: colors.textSecondary),
+            leading: Icon(LucideIcons.copy, color: colors.textSecondary),
             title: Text(
               'Copy Text',
               style: TextStyle(color: colors.textPrimary),
@@ -157,7 +158,7 @@ class ChatMessageContextMenu extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(
-              Icons.push_pin_outlined,
+              LucideIcons.pin,
               color: colors.textSecondary,
             ),
             title: Text(
@@ -168,7 +169,7 @@ class ChatMessageContextMenu extends StatelessWidget {
           ),
           ListTile(
             leading: Icon(
-              Icons.check_circle_outline_rounded,
+              LucideIcons.circleCheck,
               color: colors.textSecondary,
             ),
             title: Text(
@@ -179,7 +180,7 @@ class ChatMessageContextMenu extends StatelessWidget {
           ),
           ListTile(
             leading: const Icon(
-              Icons.delete_outline_rounded,
+              LucideIcons.trash2,
               color: AppColors.crimson,
             ),
             title: const Text(

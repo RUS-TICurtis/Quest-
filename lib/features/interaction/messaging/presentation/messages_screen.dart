@@ -1,8 +1,10 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
+import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/core/widgets/app_avatar.dart';
 
@@ -90,7 +92,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   hintText: 'Search chats, channels and messages...',
                   hintStyle: TextStyle(color: context.colors.textMuted, fontSize: 13),
                   prefixIcon: Icon(
-                    Icons.search,
+                    LucideIcons.search,
                     color: context.colors.textMuted,
                     size: 20,
                   ),
@@ -141,8 +143,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               ),
               child: Icon(
                 isSearching
-                    ? Icons.search_off_rounded
-                    : Icons.chat_bubble_outline_rounded,
+                    ? LucideIcons.searchX
+                    : LucideIcons.messageCircle,
                 size: 36,
                 color: context.colors.questBlue,
               ),
@@ -184,7 +186,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   HapticFeedback.lightImpact();
                   context.push('/connect/user_discovery');
                 },
-                icon: const Icon(Icons.person_search_rounded, size: 18),
+                icon: const Icon(LucideIcons.userSearch, size: 18),
                 label: const Text(
                   'Find People',
                   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
@@ -255,10 +257,29 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
+                      if (!thread.isGroup &&
+                          !thread.isChannel &&
+                          !isAi &&
+                          thread.userHandle != null &&
+                          thread.userHandle!.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            '@${thread.userHandle!}',
+                            style: TextStyle(
+                              color: context.colors.textMuted,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
                       if (isAi || thread.isChannel) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          Icons.verified,
+                          LucideIcons.badgeCheck,
                           color: context.colors.questBlue,
                           size: 14,
                         ),
@@ -266,7 +287,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       if (thread.isMuted) ...[
                         const SizedBox(width: 4),
                         Icon(
-                          Icons.volume_off_rounded,
+                          LucideIcons.volumeX,
                           color: context.colors.textMuted,
                           size: 14,
                         ),
@@ -293,11 +314,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                   Row(
                     children: [
                       if (isOutgoing) ...[
-                        Icon(
-                          Icons.done_all,
-                          color: context.colors.questBlue,
-                          size: 16,
-                        ),
+                        _buildReceiptIcon(context, lastMsg?.status),
                         const SizedBox(width: 4),
                       ],
                       Expanded(
@@ -339,7 +356,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       ] else if (thread.isPinned) ...[
                         const SizedBox(width: 8),
                         Icon(
-                          Icons.push_pin,
+                          LucideIcons.pin,
                           color: context.colors.textMuted,
                           size: 16,
                         ),
@@ -353,6 +370,42 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildReceiptIcon(BuildContext context, MessageStatus? status) {
+    switch (status) {
+      case MessageStatus.pending:
+        return Icon(
+          LucideIcons.clock,
+          color: context.colors.textMuted,
+          size: 14,
+        );
+      case MessageStatus.sent:
+        return Icon(
+          LucideIcons.check,
+          color: context.colors.textMuted,
+          size: 16,
+        );
+      case MessageStatus.delivered:
+        return Icon(
+          LucideIcons.checkCheck,
+          color: context.colors.textMuted,
+          size: 16,
+        );
+      case MessageStatus.error:
+        return Icon(
+          LucideIcons.circleAlert,
+          color: context.colors.crimson,
+          size: 15,
+        );
+      case MessageStatus.read:
+      case null:
+        return Icon(
+          LucideIcons.checkCheck,
+          color: context.colors.questBlue,
+          size: 16,
+        );
+    }
   }
 
   void _showThreadOptions(BuildContext context, ChatThread thread) {
@@ -369,7 +422,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
             children: [
               ListTile(
                 leading: Icon(
-                  thread.isPinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  thread.isPinned ? LucideIcons.pin : LucideIcons.pin,
                   color: context.colors.questBlue,
                 ),
                 title: Text(
@@ -385,8 +438,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               ListTile(
                 leading: Icon(
                   thread.isMuted
-                      ? Icons.notifications_active_outlined
-                      : Icons.volume_off_rounded,
+                      ? LucideIcons.bellRing
+                      : LucideIcons.volumeX,
                   color: context.colors.textPrimary,
                 ),
                 title: Text(
@@ -402,8 +455,8 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               ListTile(
                 leading: Icon(
                   thread.unreadCount > 0
-                      ? Icons.mark_chat_read_outlined
-                      : Icons.mark_chat_unread_outlined,
+                      ? LucideIcons.mailCheck
+                      : LucideIcons.mail,
                   color: context.colors.textPrimary,
                 ),
                 title: Text(
@@ -422,7 +475,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
               ),
               ListTile(
                 leading: Icon(
-                  Icons.delete_outline_rounded,
+                  LucideIcons.trash2,
                   color: context.colors.crimson,
                 ),
                 title: Text(

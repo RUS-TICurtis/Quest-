@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -56,7 +57,7 @@ class RadarBeaconCard extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.podcasts_rounded,
+                  LucideIcons.podcast,
                   color: AppColors.coral,
                   size: 22,
                 ),
@@ -96,7 +97,7 @@ class RadarBeaconCard extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(
-                                Icons.access_time_rounded,
+                                LucideIcons.clock,
                                 color: AppColors.coral,
                                 size: 12,
                               ),
@@ -127,7 +128,7 @@ class RadarBeaconCard extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(
-                  Icons.close,
+                  LucideIcons.x,
                   color: AppColors.textPrimary54,
                   size: 20,
                 ),
@@ -209,8 +210,8 @@ class RadarBeaconCard extends StatelessWidget {
                       },
                 icon: Icon(
                   isJoined
-                      ? Icons.check_circle_outline
-                      : Icons.add_location_alt_outlined,
+                      ? LucideIcons.circleCheck
+                      : LucideIcons.mapPinPlus,
                   size: 16,
                 ),
                 label: Text(

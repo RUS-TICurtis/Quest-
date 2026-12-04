@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +33,7 @@ class StoryItem {
     this.communityName = 'Community',
     this.caption = '',
     this.ringColor = AppColors.questBlue,
-    this.icon = Icons.bolt,
+    this.icon = LucideIcons.zap,
     this.isSeen = false,
     this.createdAt,
     this.authorAvatar,
@@ -89,16 +90,23 @@ class StoryItem {
   }
 
   factory StoryItem.fromJson(Map<String, dynamic> json) {
+    final profile = json['profiles'] as Map<String, dynamic>?;
     final rawCreatedAt = json['createdAt'] ?? json['created_at'];
     final rawPlaybackId = json['muxPlaybackId'] ?? json['mux_playback_id'];
-    final rawAuthorName =
-        json['authorName'] ?? json['author_name'] ?? 'Anonymous';
+    final rawAuthorName = json['authorName'] ??
+        json['author_name'] ??
+        profile?['username'] ??
+        profile?['name'] ??
+        'Explorer';
     final rawCommunity =
         json['communityName'] ?? json['community_name'] ?? 'Community';
-    final rawAuthorAvatar =
-        json['authorAvatar'] ?? json['author_avatar'] ?? json['avatar_url'];
+    final rawAuthorAvatar = json['authorAvatar'] ??
+        json['author_avatar'] ??
+        json['avatar_url'] ??
+        profile?['avatar_url'];
     final rawContent = json['content'] ?? json['media_url'];
     final rawVideoUrl = json['videoUrl'] ?? json['video_url'];
+    final rawCaption = json['caption'] ?? json['description'] ?? json['title'] ?? '';
 
     String? currentUserId;
     try {
@@ -118,7 +126,7 @@ class StoryItem {
       authorId: storyUserId,
       authorName: rawAuthorName.toString(),
       communityName: rawCommunity.toString(),
-      caption: (json['caption'] ?? '').toString(),
+      caption: rawCaption.toString(),
       ringColor: Color(
         json['ringColor'] as int? ?? AppColors.questBlue.toARGB32(),
       ),
@@ -142,11 +150,11 @@ class StoryItem {
   }
 
   static IconData _getStoryIcon(int? codePoint) {
-    if (codePoint == Icons.code.codePoint) return Icons.code;
-    if (codePoint == Icons.rocket_launch.codePoint) return Icons.rocket_launch;
-    if (codePoint == Icons.architecture.codePoint) return Icons.architecture;
-    if (codePoint == Icons.brush.codePoint) return Icons.brush;
-    return Icons.history;
+    if (codePoint == LucideIcons.code.codePoint) return LucideIcons.code;
+    if (codePoint == LucideIcons.rocket.codePoint) return LucideIcons.rocket;
+    if (codePoint == LucideIcons.compass.codePoint) return LucideIcons.compass;
+    if (codePoint == LucideIcons.brush.codePoint) return LucideIcons.brush;
+    return LucideIcons.history;
   }
 
   Map<String, dynamic> toJson() {

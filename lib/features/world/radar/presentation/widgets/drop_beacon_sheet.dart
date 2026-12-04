@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -64,7 +65,7 @@ class DropBeaconSheet {
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
-                            Icons.podcasts_rounded,
+                            LucideIcons.podcast,
                             color: AppColors.coral,
                             size: 24,
                           ),
@@ -210,7 +211,7 @@ class DropBeaconSheet {
                           ),
                           elevation: 4,
                         ),
-                        icon: const Icon(Icons.bolt, size: 20),
+                        icon: const Icon(LucideIcons.zap, size: 20),
                         label: const Text(
                           'Ignite Beacon (+50 XP)',
                           style: TextStyle(

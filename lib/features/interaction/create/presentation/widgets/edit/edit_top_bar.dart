@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,7 +31,7 @@ class EditTopBar extends StatelessWidget {
           children: [
             // Close / Discard Button
             _TopCircleButton(
-              icon: Icons.close_rounded,
+              icon: LucideIcons.x,
               tooltip: 'Discard',
               onPressed: onDiscard,
             ),
@@ -39,7 +40,7 @@ class EditTopBar extends StatelessWidget {
             // Video Audio Mute Toggle (video only)
             if (isVideo) ...[
               _TopCircleButton(
-                icon: isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                icon: isMuted ? LucideIcons.volumeX : LucideIcons.volume2,
                 tooltip: isMuted ? 'Unmute' : 'Mute',
                 onPressed: () {
                   HapticFeedback.selectionClick();
@@ -51,7 +52,7 @@ class EditTopBar extends StatelessWidget {
 
             // Text / Caption Overlay Tool
             _TopCircleButton(
-              icon: Icons.title_rounded,
+              icon: LucideIcons.type,
               tooltip: 'Add Caption',
               isActive: isCaptionActive,
               onPressed: () {
@@ -63,7 +64,7 @@ class EditTopBar extends StatelessWidget {
 
             // Emoji / Sticker Drawer
             _TopCircleButton(
-              icon: Icons.emoji_emotions_outlined,
+              icon: LucideIcons.smile,
               tooltip: 'Add Stickers',
               onPressed: () {
                 HapticFeedback.lightImpact();

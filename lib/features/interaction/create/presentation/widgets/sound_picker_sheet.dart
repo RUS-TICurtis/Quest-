@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -74,7 +75,7 @@ class SoundPickerSheet {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        isSelected ? Icons.music_note : Icons.play_arrow,
+                        isSelected ? LucideIcons.music : LucideIcons.play,
                         color: Colors.white,
                         size: 20,
                       ),
@@ -97,7 +98,7 @@ class SoundPickerSheet {
                           const TextStyle(color: Colors.white54, fontSize: 12),
                     ),
                     trailing: isSelected
-                        ? const Icon(Icons.check, color: Color(0xFF2AABEE))
+                        ? const Icon(LucideIcons.check, color: Color(0xFF2AABEE))
                         : null,
                     onTap: () {
                       HapticFeedback.selectionClick();

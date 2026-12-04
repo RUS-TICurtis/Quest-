@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +52,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
               ? Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.error_outline,
+                    Icon(LucideIcons.circleAlert,
                         color: context.colors.crimson, size: 42),
                     const SizedBox(height: 12),
                     Text(
@@ -101,7 +102,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                     children: [
                       IconButton(
                         icon: Icon(
-                          Icons.keyboard_arrow_down,
+                          LucideIcons.chevronDown,
                           color: context.colors.textPrimary,
                           size: 28,
                         ),
@@ -255,7 +256,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.people,
+                              LucideIcons.users,
                               color: context.colors.questBlue,
                               size: 16,
                             ),
@@ -274,7 +275,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                       const SizedBox(width: 4),
                       IconButton(
                         icon: Icon(
-                          Icons.share_outlined,
+                          LucideIcons.share2,
                           color: context.colors.textPrimary,
                           size: 20,
                         ),
@@ -319,7 +320,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                         child: Row(
                           children: [
                             Icon(
-                              Icons.auto_awesome,
+                              LucideIcons.sparkles,
                               color: context.colors.gold,
                               size: 20,
                             ),
@@ -552,7 +553,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                 ),
                 child: Icon(
                   speaker.isMuted
-                      ? Icons.mic_off
+                      ? LucideIcons.micOff
                       : QuestIcons.forArchetype(speaker.archetype),
                   color: context.colors.textPrimary,
                   size: 13,
@@ -602,7 +603,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
-                    Icons.pan_tool_rounded,
+                    LucideIcons.hand,
                     color: context.colors.background,
                     size: 10,
                   ),
@@ -685,7 +686,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                     ),
                   ),
                   icon: Icon(
-                    state.isMicMuted ? Icons.mic_off : Icons.mic,
+                    state.isMicMuted ? LucideIcons.micOff : LucideIcons.mic,
                     size: 20,
                   ),
                   label: Text(state.isMicMuted ? 'Muted' : 'Speaking'),
@@ -737,7 +738,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                     ),
                   ),
                   icon: Icon(
-                    Icons.pan_tool_rounded,
+                    LucideIcons.hand,
                     size: 18,
                     color: state.isHandRaised
                         ? context.colors.background
@@ -789,7 +790,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                     side: BorderSide(color: context.colors.crimson),
                   ),
                 ),
-                icon: Icon(Icons.call_end, color: context.colors.crimson),
+                icon: Icon(LucideIcons.phoneOff, color: context.colors.crimson),
                 onPressed: () {
                   HapticFeedback.lightImpact();
                   if (context.canPop()) {

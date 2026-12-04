@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -218,7 +219,7 @@ class ImageMessageBubble extends StatelessWidget {
                 width: 240,
                 height: 180,
                 color: Colors.black12,
-                child: const Icon(Icons.broken_image, size: 40),
+                child: const Icon(LucideIcons.imageOff, size: 40),
               ),
             ),
             if (caption != null && caption!.isNotEmpty)
@@ -303,7 +304,7 @@ class FileMessageBubble extends StatelessWidget {
                 color: Colors.white24,
                 borderRadius: BorderRadius.circular(8),
               ),
-              child: const Icon(Icons.insert_drive_file, color: Colors.white),
+              child: const Icon(LucideIcons.file, color: Colors.white),
             ),
             const SizedBox(width: 10),
             Flexible(
@@ -378,7 +379,7 @@ class PollMessageBubble extends StatelessWidget {
           children: [
             Row(
               children: [
-                const Icon(Icons.poll_outlined, size: 18, color: Colors.white70),
+                const Icon(LucideIcons.barChart2, size: 18, color: Colors.white70),
                 const SizedBox(width: 6),
                 Text(
                   'Poll',

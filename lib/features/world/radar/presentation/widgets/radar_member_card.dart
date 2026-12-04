@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -103,7 +104,7 @@ class RadarMemberCard extends StatelessWidget {
               ),
               IconButton(
                 icon: const Icon(
-                  Icons.close,
+                  LucideIcons.x,
                   color: AppColors.textPrimary54,
                   size: 20,
                 ),
@@ -144,7 +145,7 @@ class RadarMemberCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                  icon: const Icon(LucideIcons.messageCircle, size: 16),
                   label: const Text(
                     'Direct Chat',
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
@@ -167,7 +168,7 @@ class RadarMemberCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  icon: const Icon(Icons.person_outline, size: 16),
+                  icon: const Icon(LucideIcons.user, size: 16),
                   label: const Text('View Matrix', style: TextStyle(fontSize: 12)),
                   onPressed: () {
                     HapticFeedback.lightImpact();

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -51,7 +52,7 @@ class LinkPreviewBubble extends StatelessWidget {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                Icons.event,
+                LucideIcons.calendar,
                 color: context.colors.questBlue,
                 size: 20,
               ),
@@ -96,7 +97,7 @@ class LinkPreviewBubble extends StatelessWidget {
                         ),
                         SizedBox(width: 4),
                         Icon(
-                          Icons.arrow_forward,
+                          LucideIcons.arrowRight,
                           color: context.colors.questBlue,
                           size: 12,
                         ),

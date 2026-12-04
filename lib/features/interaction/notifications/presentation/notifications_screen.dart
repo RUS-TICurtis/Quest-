@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,7 +45,7 @@ class NotificationsScreen extends ConsumerWidget {
           ],
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: () {
             HapticFeedback.lightImpact();
             Navigator.of(context).pop();
@@ -106,7 +107,7 @@ class NotificationsScreen extends ConsumerWidget {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.notifications_none_rounded,
+                      LucideIcons.bell,
                       size: 40,
                       color: colors.textMuted,
                     ),
@@ -177,17 +178,17 @@ class _NotificationTile extends ConsumerWidget {
     switch (type.toLowerCase()) {
       case 'message':
       case 'dm':
-        return (icon: Icons.chat_bubble_outline_rounded, color: colors.questBlue);
+        return (icon: LucideIcons.messageCircle, color: colors.questBlue);
       case 'event':
-        return (icon: Icons.event_available_rounded, color: const Color(0xFF8B5CF6));
+        return (icon: LucideIcons.calendarCheck, color: const Color(0xFF8B5CF6));
       case 'quest':
       case 'xp':
-        return (icon: Icons.emoji_events_outlined, color: AppColors.gold);
+        return (icon: LucideIcons.trophy, color: AppColors.gold);
       case 'community':
       case 'guild':
-        return (icon: Icons.groups_outlined, color: AppColors.emerald);
+        return (icon: LucideIcons.users, color: AppColors.emerald);
       default:
-        return (icon: Icons.notifications_none_rounded, color: colors.questBlue);
+        return (icon: LucideIcons.bell, color: colors.questBlue);
     }
   }
 
@@ -203,7 +204,7 @@ class _NotificationTile extends ConsumerWidget {
         color: colors.crimson,
         alignment: Alignment.centerRight,
         padding: const EdgeInsets.only(right: 20),
-        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
+        child: const Icon(LucideIcons.trash2, color: Colors.white),
       ),
       onDismissed: (_) {
         HapticFeedback.lightImpact();

@@ -1,4 +1,4 @@
-_Last Modified: 2026-12-02_
+_Last Modified: 2026-12-04_
 
 # 7. Feature Modules
 
@@ -69,7 +69,7 @@ The messaging architecture is built as a **1:1 Telegram replica** powered by `v_
   - Category tabs on `MessagesScreen` (*All, Direct, Groups, Channels, Bots*), unread count pills, and floating action pencil button.
   - Thread management: Pinned chats sorted sticky to top, muted chat badge indicators, mark as read/unread toggle, and destructive delete confirmation.
 - **Input System**: Features a port of Finishd's WhatsApp-style input field (`WhatsAppTextField`) with integrated attachment sheets rendered below the input box and a fully themed, persistent emoji picker (`AppEmojiPicker`).
-- **Android Architecture**: Stripped restricted dangerous SMS permissions (`SEND_SMS`, `READ_SMS`, `RECEIVE_SMS`, `READ_PHONE_STATE`) from `AndroidManifest.xml` to comply with Google Play Developer Policies. Quest operates entirely over native internet messaging backed by Supabase and Hive local cache.
+- **Android Architecture**: Quest operates entirely over native internet messaging backed by Supabase Realtime and Hive local cache.
 
 ## Media, Camera & Social OS Publishing Engine
 

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,7 +59,7 @@ class MyStatusModal extends ConsumerWidget {
             Navigator.of(context).pop();
             context.push('/create');
           },
-          child: const Icon(Icons.camera_alt, color: Colors.white),
+          child: const Icon(LucideIcons.camera, color: Colors.white),
         ),
         body: Column(
           children: [
@@ -83,7 +84,7 @@ class MyStatusModal extends ConsumerWidget {
                 children: [
                   IconButton(
                     icon: Icon(
-                      Icons.arrow_back,
+                      LucideIcons.arrowLeft,
                       color: context.colors.textPrimary,
                     ),
                     onPressed: () => Navigator.of(context).pop(),
@@ -120,7 +121,7 @@ class MyStatusModal extends ConsumerWidget {
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.add,
+                        LucideIcons.plus,
                         color: context.colors.questBlue,
                         size: 20,
                       ),
@@ -211,7 +212,7 @@ class MyStatusModal extends ConsumerWidget {
                                       shape: BoxShape.circle,
                                     ),
                                     child: const Icon(
-                                      Icons.play_arrow,
+                                      LucideIcons.play,
                                       size: 14,
                                       color: Colors.white,
                                     ),
@@ -250,7 +251,7 @@ class MyStatusModal extends ConsumerWidget {
                                 Row(
                                   children: [
                                     Icon(
-                                      Icons.visibility_outlined,
+                                      LucideIcons.eye,
                                       size: 14,
                                       color: context.colors.textMuted,
                                     ),
@@ -272,7 +273,7 @@ class MyStatusModal extends ConsumerWidget {
                           // Popup Actions
                           PopupMenuButton<String>(
                             icon: Icon(
-                              Icons.more_vert,
+                              LucideIcons.ellipsisVertical,
                               color: context.colors.textMuted,
                             ),
                             color: context.colors.card,
@@ -316,7 +317,7 @@ class MyStatusModal extends ConsumerWidget {
                                 child: Row(
                                   children: [
                                     Icon(
-                                      Icons.play_circle_outline,
+                                      LucideIcons.circlePlay,
                                       size: 18,
                                       color: context.colors.textPrimary,
                                     ),
@@ -335,7 +336,7 @@ class MyStatusModal extends ConsumerWidget {
                                 child: Row(
                                   children: [
                                     Icon(
-                                      Icons.delete_outline,
+                                      LucideIcons.trash2,
                                       size: 18,
                                       color: context.colors.crimson,
                                     ),
@@ -379,7 +380,7 @@ class MyStatusModal extends ConsumerWidget {
         errorBuilder: (_, _, _) => Container(
           color: context.colors.surface,
           child: Icon(
-            Icons.video_library,
+            LucideIcons.film,
             color: context.colors.questBlue,
             size: 28,
           ),
@@ -391,7 +392,7 @@ class MyStatusModal extends ConsumerWidget {
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => Container(
           color: context.colors.surface,
-          child: Icon(Icons.image, color: context.colors.questBlue, size: 28),
+          child: Icon(LucideIcons.image, color: context.colors.questBlue, size: 28),
         ),
       );
     } else {

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:flutter/services.dart';
@@ -59,7 +60,7 @@ class CommunityDetailScreen extends ConsumerWidget {
               style: TextStyle(color: AppColors.textPrimary),
             ),
             leading: IconButton(
-              icon: Icon(Icons.arrow_back),
+              icon: Icon(LucideIcons.arrowLeft),
               onPressed: () {
                 HapticFeedback.lightImpact();
                 if (context.canPop()) {
@@ -81,13 +82,13 @@ class CommunityDetailScreen extends ConsumerWidget {
                   Row(
                     children: [
                       _statPill(
-                        Icons.people_outline,
+                        LucideIcons.users,
                         '${community.memberCount + (isJoined ? 1 : 0)} members',
                         AppColors.textMuted,
                       ),
                       SizedBox(width: 10),
                       _statPill(
-                        Icons.category_outlined,
+                        LucideIcons.layoutGrid,
                         community.category,
                         AppColors.textMuted,
                       ),
@@ -343,7 +344,7 @@ class CommunityDetailScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: Icon(Icons.chat_bubble_outline, size: 18),
+                icon: Icon(LucideIcons.messageCircle, size: 18),
                 label: Text('Community Chat'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
@@ -354,7 +355,7 @@ class CommunityDetailScreen extends ConsumerWidget {
             ),
             SizedBox(width: 12),
             ElevatedButton.icon(
-              icon: Icon(Icons.share_outlined, size: 18),
+              icon: Icon(LucideIcons.share2, size: 18),
               label: Text('Share'),
               onPressed: () {
                 HapticFeedback.lightImpact();
@@ -435,7 +436,7 @@ class CommunityDetailScreen extends ConsumerWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                Icons.event_outlined,
+                LucideIcons.calendar,
                 color: event.accentColor,
                 size: 22,
               ),
@@ -509,7 +510,7 @@ class CommunityDetailScreen extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          Icon(Icons.calendar_today, color: community.accentColor, size: 20),
+          Icon(LucideIcons.calendar, color: community.accentColor, size: 20),
           SizedBox(width: 12),
           Expanded(
             child: Text(

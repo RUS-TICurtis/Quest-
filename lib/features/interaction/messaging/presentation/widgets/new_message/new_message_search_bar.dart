@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 
@@ -38,13 +39,13 @@ class NewMessageSearchBar extends StatelessWidget {
             hintText: 'Search Contacts',
             hintStyle: TextStyle(color: colors.textMuted, fontSize: 14),
             prefixIcon: Icon(
-              Icons.search_rounded,
+              LucideIcons.search,
               color: colors.textMuted,
               size: 20,
             ),
             suffixIcon: hasText
                 ? IconButton(
-                    icon: Icon(Icons.clear, size: 18, color: colors.textMuted),
+                    icon: Icon(LucideIcons.x, size: 18, color: colors.textMuted),
                     onPressed: onClear,
                   )
                 : null,

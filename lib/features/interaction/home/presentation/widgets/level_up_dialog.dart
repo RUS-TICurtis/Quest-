@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/shared/widgets/quest_button.dart';
@@ -168,7 +169,7 @@ class _LevelUpDialogState extends State<LevelUpDialog>
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.workspace_premium,
+                      LucideIcons.award,
                       color: context.colors.gold,
                       size: 20,
                     ),

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -91,7 +92,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
         backgroundColor: colors.surface,
         elevation: 0.5,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -142,7 +143,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
-                  Icons.campaign_rounded,
+                  LucideIcons.megaphone,
                   color: Color(0xFFF59E0B),
                   size: 42,
                 ),

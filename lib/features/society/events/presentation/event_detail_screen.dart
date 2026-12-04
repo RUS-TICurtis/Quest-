@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -77,7 +78,7 @@ class EventDetailScreen extends ConsumerWidget {
                         radius: 13,
                         backgroundColor: event.accentColor,
                         child: Icon(
-                          Icons.group,
+                          LucideIcons.users,
                           size: 13,
                           color: AppColors.textPrimary,
                         ),
@@ -128,7 +129,7 @@ class EventDetailScreen extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: _infoCard(
-                          Icons.calendar_today,
+                          LucideIcons.calendar,
                           event.date,
                           event.time,
                         ),
@@ -141,7 +142,7 @@ class EventDetailScreen extends ConsumerWidget {
                             context.push('/radar');
                           },
                           child: _infoCard(
-                            Icons.location_on,
+                            LucideIcons.mapPin,
                             'Location (Radar)',
                             event.location,
                             isTappable: true,
@@ -307,7 +308,7 @@ class EventDetailScreen extends ConsumerWidget {
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            Icons.auto_awesome,
+                            LucideIcons.sparkles,
                             color: AppColors.skyBlue,
                             size: 20,
                           ),
@@ -362,7 +363,7 @@ class EventDetailScreen extends ConsumerWidget {
           children: [
             Expanded(
               child: OutlinedButton.icon(
-                icon: Icon(Icons.chat_bubble_outline, size: 18),
+                icon: Icon(LucideIcons.messageCircle, size: 18),
                 label: Text('Event Discussion'),
                 onPressed: () {
                   HapticFeedback.lightImpact();
@@ -373,7 +374,7 @@ class EventDetailScreen extends ConsumerWidget {
             ),
             SizedBox(width: 12),
             ElevatedButton.icon(
-              icon: Icon(Icons.share_outlined, size: 18),
+              icon: Icon(LucideIcons.share2, size: 18),
               label: Text('Share'),
               onPressed: () {
                 HapticFeedback.lightImpact();
@@ -401,7 +402,7 @@ class EventDetailScreen extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.qr_code_2, color: AppColors.questBlue, size: 28),
+                Icon(LucideIcons.qrCode, color: AppColors.questBlue, size: 28),
                 SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -429,7 +430,7 @@ class EventDetailScreen extends ConsumerWidget {
             ),
             SizedBox(height: 20),
             ListTile(
-              leading: Icon(Icons.link, color: AppColors.gold),
+              leading: Icon(LucideIcons.link, color: AppColors.gold),
               title: Text(
                 'Copy Event Link',
                 style: TextStyle(color: AppColors.textPrimary),
@@ -451,7 +452,7 @@ class EventDetailScreen extends ConsumerWidget {
               },
             ),
             ListTile(
-              leading: Icon(Icons.radar, color: AppColors.questBlue),
+              leading: Icon(LucideIcons.radar, color: AppColors.questBlue),
               title: Text(
                 'Broadcast on Local Radar',
                 style: TextStyle(color: AppColors.textPrimary),
@@ -502,7 +503,7 @@ class EventDetailScreen extends ConsumerWidget {
               ),
               if (isTappable) ...[
                 Spacer(),
-                Icon(Icons.open_in_new, size: 14, color: AppColors.questBlue),
+                Icon(LucideIcons.externalLink, size: 14, color: AppColors.questBlue),
               ],
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -114,7 +115,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         ],
                       ),
                       child: Icon(
-                        Icons.group_add_outlined,
+                        LucideIcons.userPlus,
                         color: context.colors.textPrimary,
                         size: 44,
                       ),
@@ -139,7 +140,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       const SizedBox(height: 16),
                       QuestButton(
                         label: 'Retry',
-                        icon: Icons.refresh,
+                        icon: LucideIcons.refreshCw,
                         onPressed: () => ref.invalidate(userProvider),
                       ),
                       TextButton(

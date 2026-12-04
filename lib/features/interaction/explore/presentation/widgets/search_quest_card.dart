@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
@@ -31,7 +32,7 @@ class SearchQuestCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
-              Icons.star,
+              LucideIcons.star,
               color: context.colors.gold,
               size: 22,
             ),
@@ -86,7 +87,7 @@ class SearchQuestCard extends StatelessWidget {
             ),
           ),
           Icon(
-            quest.isDone ? Icons.check_circle : Icons.arrow_forward_ios,
+            quest.isDone ? LucideIcons.circleCheck : LucideIcons.chevronRight,
             size: 16,
             color: quest.isDone
                 ? context.colors.emerald

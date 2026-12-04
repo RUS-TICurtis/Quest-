@@ -49,25 +49,35 @@ class MediaServiceGateway {
     }
 
     // 2. Route
-    switch (purpose) {
-      case MediaPurpose.feed:
-        return await _uploadFeedVideo(
-          onStatus: onStatus,
-          uploadFn: () => _muxService.uploadVideo(fileToUpload),
-          fallbackFn: () => _cloudinaryService.uploadMedia(
+    try {
+      switch (purpose) {
+        case MediaPurpose.feed:
+          return await _uploadFeedVideo(
+            onStatus: onStatus,
+            uploadFn: () => _muxService.uploadVideo(fileToUpload),
+            fallbackFn: () => _cloudinaryService.uploadMedia(
+              fileToUpload,
+              isVideo: true,
+            ),
+          );
+        case MediaPurpose.chat:
+        case MediaPurpose.profile:
+          onStatus?.call('Uploading…');
+          final url = await _cloudinaryService.uploadMedia(
             fileToUpload,
             isVideo: true,
-          ),
-        );
-      case MediaPurpose.chat:
-      case MediaPurpose.profile:
-        onStatus?.call('Uploading…');
-        final url = await _cloudinaryService.uploadMedia(
-          fileToUpload,
-          isVideo: true,
-        );
-        if (url != null) return MediaUploadResult(url: url);
-        return null;
+          );
+          if (url != null) return MediaUploadResult(url: url);
+          return null;
+      }
+    } finally {
+      if (compressedFile != null && compressedFile.path != file.path) {
+        try {
+          if (await compressedFile.exists()) {
+            await compressedFile.delete();
+          }
+        } catch (_) {}
+      }
     }
   }
 

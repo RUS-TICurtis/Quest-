@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quest/features/interaction/create/data/models/media_overlay_item.dart';
 
 /// The type of media being created and shared.
 enum CreateMediaType { image, video, text }
@@ -39,6 +40,9 @@ class CreateSubmissionPayload {
   /// Emojis or visual stickers placed on the media canvas.
   final List<String> stickers;
 
+  /// Draggable, pinch-resizable, and rotatable caption/sticker overlays.
+  final List<MediaOverlayItem> overlayItems;
+
   /// Whether video audio has been muted by the creator.
   final bool isMuted;
 
@@ -54,6 +58,7 @@ class CreateSubmissionPayload {
     this.overlayCaption,
     this.overlayColor,
     this.stickers = const [],
+    this.overlayItems = const [],
     this.isMuted = false,
   });
 
@@ -73,6 +78,7 @@ class CreateSubmissionPayload {
     String? overlayCaption,
     Color? overlayColor,
     List<String>? stickers,
+    List<MediaOverlayItem>? overlayItems,
     bool? isMuted,
   }) {
     return CreateSubmissionPayload(
@@ -87,6 +93,7 @@ class CreateSubmissionPayload {
       overlayCaption: overlayCaption ?? this.overlayCaption,
       overlayColor: overlayColor ?? this.overlayColor,
       stickers: stickers ?? this.stickers,
+      overlayItems: overlayItems ?? this.overlayItems,
       isMuted: isMuted ?? this.isMuted,
     );
   }

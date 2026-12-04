@@ -1,5 +1,5 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:ui';
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -147,7 +147,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
                 child: Row(
                   children: [
                     Icon(
-                      CupertinoIcons.search,
+                      LucideIcons.search,
                       size: 20,
                       color: context.colors.questBlue,
                     ),
@@ -197,7 +197,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            Icons.close,
+                            LucideIcons.x,
                             size: 16,
                             color: context.colors.textSecondary,
                           ),
@@ -341,7 +341,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
               children: [
-                Icon(Icons.bolt, color: context.colors.gold, size: 20),
+                Icon(LucideIcons.zap, color: context.colors.gold, size: 20),
                 const SizedBox(width: 6),
                 Text(
                   "Trending on Quest",
@@ -473,7 +473,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
                   ),
                 ),
                 Icon(
-                  Icons.chevron_right,
+                  LucideIcons.chevronRight,
                   color: context.colors.questBlue,
                   size: 16,
                 ),
@@ -585,7 +585,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
                 border: Border.all(color: context.colors.border),
               ),
               child: Icon(
-                CupertinoIcons.search,
+                LucideIcons.search,
                 size: 40,
                 color: context.colors.textMuted,
               ),

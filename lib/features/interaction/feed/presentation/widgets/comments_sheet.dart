@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -195,7 +196,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, size: 20),
+                      icon: const Icon(LucideIcons.x, size: 20),
                       color: context.colors.textMuted,
                       onPressed: () => Navigator.pop(context),
                       padding: EdgeInsets.zero,
@@ -222,7 +223,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Icon(
-                          Icons.chat_bubble_outline_rounded,
+                          LucideIcons.messageCircle,
                           size: 40,
                           color: context.colors.textMuted,
                         ),
@@ -360,7 +361,7 @@ class _CommentsSheetState extends ConsumerState<CommentsSheet> {
                           ),
                         )
                       : Icon(
-                          Icons.send_rounded,
+                          LucideIcons.send,
                           color: context.colors.questBlue,
                         ),
                   onPressed: () => _postComment(_commentController.text),

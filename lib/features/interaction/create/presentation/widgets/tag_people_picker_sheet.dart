@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -65,7 +66,7 @@ class TagPeoplePickerSheet {
                             color: context.colors.questBlue,
                             fontWeight: FontWeight.bold,
                           ),
-                          deleteIcon: const Icon(Icons.close, size: 16),
+                          deleteIcon: const Icon(LucideIcons.x, size: 16),
                           onDeleted: () {
                             setSheetState(() {
                               taggedUsers.remove(tag);
@@ -117,7 +118,7 @@ class TagPeoplePickerSheet {
                           backgroundColor: context.colors.questBlue,
                           foregroundColor: Colors.white,
                         ),
-                        icon: const Icon(Icons.add),
+                        icon: const Icon(LucideIcons.plus),
                         onPressed: () {
                           final trimmed = textController.text
                               .trim()

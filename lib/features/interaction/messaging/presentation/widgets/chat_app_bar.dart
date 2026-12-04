@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -58,7 +59,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         backgroundColor: colors.surface,
         elevation: 1,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: onCloseSearch,
         ),
         title: TextField(
@@ -76,7 +77,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         actions: [
           if (searchQuery.isNotEmpty)
             IconButton(
-              icon: Icon(Icons.close, color: colors.textSecondary),
+              icon: Icon(LucideIcons.x, color: colors.textSecondary),
               onPressed: () {
                 searchController.clear();
                 onSearchChanged('');
@@ -91,7 +92,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         backgroundColor: colors.surface,
         elevation: 1,
         leading: IconButton(
-          icon: Icon(Icons.close, color: colors.textPrimary),
+          icon: Icon(LucideIcons.x, color: colors.textPrimary),
           onPressed: onCloseSelection,
         ),
         title: Text(
@@ -104,12 +105,12 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.forward_rounded, color: colors.textPrimary),
+            icon: Icon(LucideIcons.forward, color: colors.textPrimary),
             onPressed: onForwardSelected,
           ),
           IconButton(
             icon: const Icon(
-              Icons.delete_outline_rounded,
+              LucideIcons.trash2,
               color: AppColors.crimson,
             ),
             onPressed: onDeleteSelected,
@@ -136,7 +137,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       leadingWidth: 40,
       leading: IconButton(
         padding: const EdgeInsets.only(left: 8),
-        icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+        icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
         onPressed: () {
           HapticFeedback.lightImpact();
           if (context.canPop()) {
@@ -174,7 +175,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                     child: thread.avatarUrl == null
                         ? (isAi
                             ? Icon(
-                                Icons.auto_awesome,
+                                LucideIcons.sparkles,
                                 color: avatarColor,
                                 size: 20,
                               )
@@ -230,7 +231,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                         if (isAi || thread.isChannel) ...[
                           const SizedBox(width: 4),
                           Icon(
-                            Icons.verified,
+                            LucideIcons.badgeCheck,
                             color: primaryColor,
                             size: 14,
                           ),
@@ -258,7 +259,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       ),
       actions: [
         IconButton(
-          icon: Icon(Icons.search, color: colors.textPrimary),
+          icon: Icon(LucideIcons.search, color: colors.textPrimary),
           tooltip: 'Search in chat',
           onPressed: () {
             HapticFeedback.lightImpact();
@@ -266,7 +267,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           },
         ),
         IconButton(
-          icon: Icon(Icons.call_outlined, color: colors.textPrimary),
+          icon: Icon(LucideIcons.phone, color: colors.textPrimary),
           tooltip: 'Audio Call',
           onPressed: () {
             HapticFeedback.lightImpact();
@@ -274,7 +275,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           },
         ),
         PopupMenuButton<String>(
-          icon: Icon(Icons.more_vert, color: colors.textPrimary),
+          icon: Icon(LucideIcons.ellipsisVertical, color: colors.textPrimary),
           color: colors.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),

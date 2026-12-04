@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
@@ -139,21 +140,29 @@ class BubbleContainer extends StatelessWidget {
           ),
           if (reactions.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
+              padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
               child: Wrap(
                 spacing: 4,
+                runSpacing: 4,
                 children: reactions.map((r) {
                   return GestureDetector(
                     onTap: () => onReactionTap?.call(r.emoji),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
                         color: context.colors.surface,
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: context.colors.questBlue.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Text(
                         '${r.emoji} ${r.count}',
-                        style: const TextStyle(fontSize: 11),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.colors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   );
@@ -180,11 +189,11 @@ class BubbleMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onlineColor = isMe ? Colors.white : const Color(0xFF2AABEE);
+    final onlineColor = isMe ? Colors.white : context.colors.questBlue;
     final badgeColor = onlineColor;
     final badgeBg = isMe
         ? Colors.white.withValues(alpha: 0.18)
-        : const Color(0xFF2AABEE).withValues(alpha: 0.14);
+        : context.colors.questBlue.withValues(alpha: 0.14);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -201,7 +210,7 @@ class BubbleMetaRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
-                Icons.bolt_rounded,
+                LucideIcons.zap,
                 size: 9,
                 color: badgeColor,
               ),
@@ -231,14 +240,14 @@ class BubbleMetaRow extends StatelessWidget {
           const SizedBox(width: 3.5),
           Icon(
             status == MessageStatus.read
-                ? Icons.done_all
+                ? LucideIcons.checkCheck
                 : status == MessageStatus.delivered
-                    ? Icons.done_all
+                    ? LucideIcons.checkCheck
                     : status == MessageStatus.sent
-                        ? Icons.done
+                        ? LucideIcons.check
                         : status == MessageStatus.pending
-                            ? Icons.access_time
-                            : Icons.error_outline,
+                            ? LucideIcons.clock
+                            : LucideIcons.circleAlert,
             size: 13,
             color: status == MessageStatus.read
                 ? context.colors.skyBlue

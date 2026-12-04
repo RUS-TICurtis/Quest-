@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +33,7 @@ class NewMessageActionsCard extends StatelessWidget {
           children: [
             // 1. New Group
           _ActionRow(
-            icon: Icons.group_rounded,
+            icon: LucideIcons.users,
             iconColor: colors.questBlue,
             iconBg: colors.questBlue.withValues(alpha: 0.15),
             title: 'New Group',
@@ -45,7 +46,7 @@ class NewMessageActionsCard extends StatelessWidget {
 
           // 2. New Channel
           _ActionRow(
-            icon: Icons.campaign_rounded,
+            icon: LucideIcons.megaphone,
             iconColor: AppColors.emerald,
             iconBg: AppColors.emerald.withValues(alpha: 0.15),
             title: 'New Channel',
@@ -58,12 +59,12 @@ class NewMessageActionsCard extends StatelessWidget {
 
           // 3. New Contact (with QR Scanner action)
           _ActionRow(
-            icon: Icons.person_add_alt_1_rounded,
+            icon: LucideIcons.userPlus,
             iconColor: colors.questBlue,
             iconBg: colors.questBlue.withValues(alpha: 0.15),
             title: 'New Contact',
             trailing: IconButton(
-              icon: Icon(Icons.qr_code_scanner_rounded, color: colors.textMuted, size: 22),
+              icon: Icon(LucideIcons.scanLine, color: colors.textMuted, size: 22),
               tooltip: 'Scan QR Code',
               onPressed: () {
                 HapticFeedback.lightImpact();
@@ -79,7 +80,7 @@ class NewMessageActionsCard extends StatelessWidget {
 
           // 4. New Community
           _ActionRow(
-            icon: Icons.hub_rounded,
+            icon: LucideIcons.network,
             iconColor: AppColors.gold,
             iconBg: AppColors.gold.withValues(alpha: 0.15),
             title: 'New Community',
@@ -92,7 +93,7 @@ class NewMessageActionsCard extends StatelessWidget {
 
           // 5. New Event
           _ActionRow(
-            icon: Icons.event_available_rounded,
+            icon: LucideIcons.calendarCheck,
             iconColor: const Color(0xFF8B5CF6),
             iconBg: const Color(0xFF8B5CF6).withValues(alpha: 0.15),
             title: 'New Event',
@@ -105,7 +106,7 @@ class NewMessageActionsCard extends StatelessWidget {
 
           // 6. New Status
           _ActionRow(
-            icon: Icons.motion_photos_on_rounded,
+            icon: LucideIcons.circleDot,
             iconColor: const Color(0xFFF97316),
             iconBg: const Color(0xFFF97316).withValues(alpha: 0.15),
             title: 'New Status',

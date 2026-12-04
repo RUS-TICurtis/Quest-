@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -203,7 +204,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               style: TextStyle(color: colors.textPrimary),
               decoration: const InputDecoration(
                 labelText: 'Email Address',
-                prefixIcon: Icon(Icons.email_outlined),
+                prefixIcon: Icon(LucideIcons.mail),
               ),
             ),
           ],
@@ -337,7 +338,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                     ],
                                   ),
                                   child: const Icon(
-                                    Icons.auto_awesome,
+                                    LucideIcons.sparkles,
                                     color: Colors.white,
                                     size: 28,
                                   ),
@@ -388,7 +389,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   label: 'Continue with Google',
                                   isFullWidth: true,
                                   variant: QuestButtonVariant.secondary,
-                                  icon: Icons.g_mobiledata_rounded,
+                                  icon: LucideIcons.globe,
                                   onPressed: _handleGoogleSignIn,
                                 ),
                                 
@@ -431,7 +432,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.email_outlined,
+                                      LucideIcons.mail,
                                       color: context.colors.questBlue,
                                     ),
                                     filled: true,
@@ -478,14 +479,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.lock_outline,
+                                      LucideIcons.lock,
                                       color: context.colors.questBlue,
                                     ),
                                     suffixIcon: IconButton(
                                       icon: Icon(
                                         _obscurePassword
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
+                                            ? LucideIcons.eyeOff
+                                            : LucideIcons.eye,
                                         color: context.colors.textMuted,
                                       ),
                                       onPressed: () => setState(

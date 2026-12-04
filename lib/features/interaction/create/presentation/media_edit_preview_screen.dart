@@ -1,9 +1,12 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:video_player/video_player.dart';
 import 'package:quest/features/interaction/create/data/models/create_submission_payload.dart';
+import 'package:quest/features/interaction/create/data/models/media_overlay_item.dart';
+import 'widgets/edit/draggable_media_overlay.dart';
 import 'widgets/edit/edit_top_bar.dart';
 import 'widgets/edit/edit_sticker_drawer.dart';
 import 'widgets/edit/edit_caption_overlay.dart';
@@ -29,7 +32,10 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
   String _caption = '';
   Color _captionColor = Colors.black87;
   bool _isEditingCaption = false;
-  final List<String> _stickers = [];
+  String? _editingOverlayId;
+  final List<MediaOverlayItem> _overlayItems = [];
+  bool _isDraggingOverlay = false;
+  bool _isOverTrash = false;
 
   @override
   void initState() {
@@ -37,7 +43,33 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
     _caption = widget.payload.overlayCaption ?? '';
     _captionColor = widget.payload.overlayColor ?? Colors.black87;
     _isMuted = widget.payload.isMuted;
-    _stickers.addAll(widget.payload.stickers);
+
+    if (widget.payload.overlayItems.isNotEmpty) {
+      _overlayItems.addAll(widget.payload.overlayItems);
+    } else {
+      if (_caption.isNotEmpty) {
+        _overlayItems.add(
+          MediaOverlayItem(
+            id: 'cap_init',
+            type: MediaOverlayType.caption,
+            text: _caption,
+            y: 0.72,
+            color: _captionColor,
+          ),
+        );
+      }
+      for (var i = 0; i < widget.payload.stickers.length; i++) {
+        _overlayItems.add(
+          MediaOverlayItem(
+            id: 'stk_init_$i',
+            type: MediaOverlayType.sticker,
+            text: widget.payload.stickers[i],
+            x: (0.3 + (i % 3) * 0.2).clamp(0.15, 0.85),
+            y: (0.28 + (i ~/ 3) * 0.14).clamp(0.15, 0.8),
+          ),
+        );
+      }
+    }
 
     if (widget.payload.isVideo && widget.payload.mediaPath != null) {
       _initVideo(widget.payload.mediaPath!);
@@ -72,21 +104,81 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
   }
 
   void _onStickerSelected(String sticker) {
-    setState(() => _stickers.add(sticker));
+    setState(() {
+      _overlayItems.add(
+        MediaOverlayItem(
+          id: 'stk_${DateTime.now().millisecondsSinceEpoch}',
+          type: MediaOverlayType.sticker,
+          text: sticker,
+          x: 0.5,
+          y: 0.45,
+        ),
+      );
+    });
+  }
+
+  void _openCaptionEditor({MediaOverlayItem? existing}) {
+    setState(() {
+      _editingOverlayId = existing?.id;
+      _caption = existing?.text ?? '';
+      _captionColor = existing?.color ?? _captionColor;
+      _isEditingCaption = true;
+    });
+  }
+
+  void _commitCaptionEdit() {
+    final trimmed = _caption.trim();
+    setState(() {
+      if (_editingOverlayId != null) {
+        final idx = _overlayItems.indexWhere((e) => e.id == _editingOverlayId);
+        if (idx != -1) {
+          if (trimmed.isEmpty) {
+            _overlayItems.removeAt(idx);
+          } else {
+            _overlayItems[idx] = _overlayItems[idx].copyWith(
+              text: trimmed,
+              color: _captionColor,
+            );
+          }
+        }
+      } else if (trimmed.isNotEmpty) {
+        _overlayItems.add(
+          MediaOverlayItem(
+            id: 'cap_${DateTime.now().millisecondsSinceEpoch}',
+            type: MediaOverlayType.caption,
+            text: trimmed,
+            x: 0.5,
+            y: 0.68,
+            color: _captionColor,
+          ),
+        );
+      }
+      _editingOverlayId = null;
+      _isEditingCaption = false;
+    });
   }
 
   void _onNext() {
+    final captions = _overlayItems
+        .where((e) => e.type == MediaOverlayType.caption)
+        .map((e) => e.text)
+        .toList();
+    final stickers = _overlayItems
+        .where((e) => e.type == MediaOverlayType.sticker)
+        .map((e) => e.text)
+        .toList();
     final updatedPayload = widget.payload.copyWith(
-      overlayCaption: _caption.trim().isNotEmpty ? _caption.trim() : null,
+      overlayCaption: captions.isNotEmpty ? captions.join(' ') : null,
       overlayColor: _captionColor,
-      stickers: _stickers,
+      stickers: stickers,
+      overlayItems: List.unmodifiable(_overlayItems),
       isMuted: _isMuted,
     );
     context.push('/share-experience', extra: updatedPayload);
   }
 
   Future<void> _onDiscard() async {
-    if (_caption.isNotEmpty || _stickers.isNotEmpty) {
+    if (_overlayItems.isNotEmpty) {
       final discard = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -156,71 +248,93 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
             ),
           ),
 
-          // 2. Overlay Stickers
-          if (_stickers.isNotEmpty && !_isEditingCaption)
-            Positioned(
-              top: 100,
-              left: 20,
-              right: 20,
-              child: Wrap(
-                spacing: 12,
-                runSpacing: 8,
-                alignment: WrapAlignment.center,
-                children: _stickers.map((s) {
-                  return GestureDetector(
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      setState(() => _stickers.remove(s));
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: Colors.black26,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Text(s, style: const TextStyle(fontSize: 38)),
-                    ),
+          // 2. Draggable / Pinch-Resizable / Rotatable Captions & Emoji Stickers
+          if (_overlayItems.isNotEmpty && !_isEditingCaption)
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final canvasSize = Size(
+                    constraints.maxWidth,
+                    constraints.maxHeight,
                   );
-                }).toList(),
+                  return Stack(
+                    children: _overlayItems.map((item) {
+                      return DraggableMediaOverlay(
+                        key: ValueKey(item.id),
+                        item: item,
+                        canvasSize: canvasSize,
+                        onChanged: (updated) {
+                          setState(() {
+                            final idx = _overlayItems
+                                .indexWhere((e) => e.id == updated.id);
+                            if (idx != -1) _overlayItems[idx] = updated;
+                          });
+                        },
+                        onTap: item.type == MediaOverlayType.caption
+                            ? () => _openCaptionEditor(existing: item)
+                            : null,
+                        onDoubleTap: item.type == MediaOverlayType.caption
+                            ? () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  final idx = _overlayItems
+                                      .indexWhere((e) => e.id == item.id);
+                                  if (idx != -1) {
+                                    _overlayItems[idx] = item.copyWith(
+                                      styleIndex: (item.styleIndex + 1) % 3,
+                                    );
+                                  }
+                                });
+                              }
+                            : null,
+                        onDragStateChanged: (dragging, overTrash) {
+                          if (_isDraggingOverlay != dragging ||
+                              _isOverTrash != overTrash) {
+                            setState(() {
+                              _isDraggingOverlay = dragging;
+                              _isOverTrash = overTrash;
+                            });
+                          }
+                        },
+                        onDelete: () {
+                          setState(() {
+                            _overlayItems.removeWhere((e) => e.id == item.id);
+                          });
+                        },
+                      );
+                    }).toList(),
+                  );
+                },
               ),
             ),
 
-          // 3. Static Caption Banner (When not actively editing)
-          if (_caption.isNotEmpty && !_isEditingCaption)
+          // 3. Drag-to-Delete Trash Zone
+          if (_isDraggingOverlay && !_isEditingCaption)
             Positioned(
-              left: 24,
-              right: 24,
-              bottom: 120,
-              child: GestureDetector(
-                onTap: () => setState(() => _isEditingCaption = true),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              bottom: 36,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  width: _isOverTrash ? 64 : 52,
+                  height: _isOverTrash ? 64 : 52,
                   decoration: BoxDecoration(
-                    color: _captionColor,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Colors.black45,
-                        blurRadius: 8,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
+                    color: _isOverTrash ? Colors.redAccent : Colors.black54,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white70, width: 1.5),
                   ),
-                  child: Text(
-                    _caption,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: const Icon(
+                    LucideIcons.trash2,
+                    color: Colors.white,
+                    size: 26,
                   ),
                 ),
               ),
             ),
 
           // 4. Top Action Bar
-          if (!_isEditingCaption)
+          if (!_isEditingCaption && !_isDraggingOverlay)
             Positioned(
               top: 0,
               left: 0,
@@ -228,10 +342,11 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
               child: EditTopBar(
                 isVideo: widget.payload.isVideo,
                 isMuted: _isMuted,
-                isCaptionActive: _caption.isNotEmpty,
+                isCaptionActive: _overlayItems
+                    .any((e) => e.type == MediaOverlayType.caption),
                 onDiscard: _onDiscard,
                 onToggleMute: _toggleMute,
-                onToggleCaption: () => setState(() => _isEditingCaption = true),
+                onToggleCaption: () => _openCaptionEditor(),
                 onOpenStickers: () => EditStickerDrawer.show(
                   context,
                   onSelected: _onStickerSelected,
@@ -240,7 +355,7 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
             ),
 
           // 5. Bottom Navigation Bar with "Send To" Pill
-          if (!_isEditingCaption)
+          if (!_isEditingCaption && !_isDraggingOverlay)
             Positioned(
               bottom: 0,
               left: 0,
@@ -258,7 +373,7 @@ class _MediaEditPreviewScreenState extends State<MediaEditPreviewScreen> {
                 backgroundColor: _captionColor,
                 onCaptionChanged: (val) => _caption = val,
                 onColorChanged: (c) => setState(() => _captionColor = c),
-                onDismiss: () => setState(() => _isEditingCaption = false),
+                onDismiss: _commitCaptionEdit,
               ),
             ),
         ],

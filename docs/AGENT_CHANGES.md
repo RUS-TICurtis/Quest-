@@ -1,5 +1,22 @@
 # Agent Changes Changelog
 
+## 2026-12-04 — Lucide Icons Migration, Draggable/Resizable Media Overlays, Story HLS Streaming & Home Feed Preview
+- **Iconography & Create Camera Tab**: Replaced `cupertino_icons` with `lucide_icons_flutter`, updated `MainShell` Create tab icon to `LucideIcons.camera`, and migrated Material/Cupertino icons across 89+ Dart files (including `QuestIcons`) to `LucideIcons.*`.
+- **Draggable & Pinch-Resizable Media Overlays**: Added `MediaOverlayItem` (`media_overlay_item.dart`) and `DraggableMediaOverlay` (`draggable_media_overlay.dart`) to `MediaEditPreviewScreen`, supporting 1-finger drag, 2-finger pinch-to-resize and rotate, double-tap caption pill style cycling, and drag-to-trash deletion.
+- **Home Feed Preview & Dynamic AI Coach**: Added `HomeFeedPreviewStrip` (Instagram-style horizontal thumbnail strip deep-linking to `/feed?index=i`) and `HomeAiCoachCard` (quest/streak-aware Cortex AI prompts) to `HomeScreen`.
+- **Story Streaming & Storage Bloat Prevention**: Replaced `sv.StoryItem.pageVideo` (which downloaded full MP4s via `DefaultCacheManager`) with `StoryStreamVideoPlayer` streaming adaptive Mux HLS (`.m3u8`) with immediate controller disposal; switched `stories_bar.dart` to `CachedNetworkImage` thumbnails; added compressed video temp file cleanup in `MediaServiceGateway.uploadVideo`; added `pruneExpiredStories()` in `LocalDatabaseService`; and made `eventsVideoPoolProvider`/`storiesVideoPoolProvider` `autoDispose` with `trimToCurrent()`.
+- **Chat List Time, Room Metadata & Reactions**: Added `_formatThreadListTime` and `_copyRoomWith` in `chat_repository.dart` (preserving `roomType`, `avatarUrl`, `userHandle`, `otherUserId` across `markThreadRead`, `clearHistory`, `editMessage`), updated `toggleReaction` to track `userIds`, and themed reaction pills in `custom_chat_bubbles.dart`.
+
+---
+
+## 2026-12-03 — Architecture SMS Cleanup, Share Pipeline Auto-Dismiss, Stories Sync & Chat List Metadata/Receipts
+- **Architecture & Docs SMS Removal**: Removed remaining SMS/telephony references from `docs/architecture/03_directory_inventory.md`, `07_feature_modules.md`, `08_desktop_builds.md`, `08_platform_notes.md`, and `android/build.gradle.kts`, while preserving historical entries in `docs/CHANGELOG.md` and `docs/AGENT_CHANGES.md`.
+- **Sharing Pipeline Auto-Dismiss (`share_experience_screen.dart`)**: Captured `GoRouter` before async gaps, guarded `AppNotificationService` calls against platform exceptions, used `addStoryLocally` with enriched user metadata after `publish-experience` succeeds, and routed via `router.go(...)` unconditionally when `mounted`.
+- **Stories Parsing & Grouping (`stories_provider.dart`, `stories_bar.dart`)**: Added `profiles` fallback in `StoryItem.fromJson` for `authorName`/`authorAvatar`/`caption` and grouped `StoriesBar` circles by `authorId ?? authorName`.
+- **Chat List Identity, Last Message & Receipt States (`local_chat_room.dart`, `chat_repository.dart`, `messages_screen.dart`)**: Added backwards-compatible `avatarUrl`, `userHandle`, and `otherUserId` to `LocalChatRoom`; persisted resolved profile metadata during `_syncThreads`; computed live `subtitle`/`time` from the latest message; displayed `@username` on DM tiles; and rendered status-aware receipt icons (`pending`, `sent`, `delivered`, `read`, `error`).
+
+---
+
 ## 2026-12-02 — Option A Staging Pipeline Migration (`Quest` ↔ `Quest_backend`)
 - Added `supabase/migrations/20261202010000_events_staging_columns.sql` adding `source`, `external_url`, `ghana_region`, `latitude`, `longitude`, `starts_at`, and `UNIQUE (source, external_url)` on `public.events` so `Quest_backend` can idempotently publish approved events.
 - Updated `docs/architecture/11_database_schema_reference.md` and `docs/AGENT_CHANGES.md`.

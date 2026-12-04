@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -48,7 +49,7 @@ class MessageYourselfCard extends StatelessWidget {
                   color: colors.questBlue.withValues(alpha: 0.15),
                   shape: BoxShape.circle,
                 ),
-                child: Icon(Icons.bookmark_rounded,
+                child: Icon(LucideIcons.bookmark,
                     color: colors.questBlue, size: 20),
               ),
         title: Row(

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -30,12 +31,12 @@ class ProfileScreen extends ConsumerWidget {
 
         actions: [
           IconButton(
-            icon: Icon(Icons.leaderboard, color: AppColors.gold),
+            icon: Icon(LucideIcons.barChart3, color: AppColors.gold),
             tooltip: 'Season Leaderboard',
             onPressed: () => context.push('/leaderboard'),
           ),
           IconButton(
-            icon: Icon(Icons.settings_outlined, color: AppColors.textPrimary),
+            icon: Icon(LucideIcons.settings, color: AppColors.textPrimary),
             tooltip: 'Settings',
             onPressed: () => context.push('/settings'),
           ),
@@ -202,7 +203,7 @@ class ProfileScreen extends ConsumerWidget {
             Row(
               children: [
                 _archetypeChip(
-                  Icons.brush,
+                  LucideIcons.brush,
                   userState.archetypes.isNotEmpty
                       ? userState.archetypes.first
                       : 'Creator',
@@ -210,7 +211,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 SizedBox(width: 10),
                 _archetypeChip(
-                  Icons.link,
+                  LucideIcons.link,
                   userState.archetypes.length > 1
                       ? userState.archetypes[1]
                       : 'Connector',
@@ -236,25 +237,25 @@ class ProfileScreen extends ConsumerWidget {
               runSpacing: 10,
               children: [
                 _badge(
-                  Icons.rocket_launch,
+                  LucideIcons.rocket,
                   'Early Adopter',
                   AppColors.auroraPurple,
                   true,
                 ),
                 _badge(
-                  Icons.local_fire_department,
+                  LucideIcons.flame,
                   '${userState.streak}-Day Streak',
                   AppColors.amber,
                   true,
                 ),
                 _badge(
-                  Icons.people,
+                  LucideIcons.users,
                   'First Connection',
                   AppColors.emerald,
                   userState.joinedCommunityIds.isNotEmpty,
                 ),
                 _badge(
-                  Icons.emoji_events,
+                  LucideIcons.trophy,
                   'Event Master',
                   AppColors.gold,
                   userState.rsvpdEventIds.isNotEmpty,
@@ -296,7 +297,7 @@ class ProfileScreen extends ConsumerWidget {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        Icons.admin_panel_settings,
+                        LucideIcons.shieldCheck,
                         color: AppColors.emerald,
                         size: 20,
                       ),
@@ -325,7 +326,7 @@ class ProfileScreen extends ConsumerWidget {
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right, color: AppColors.textMuted),
+                    Icon(LucideIcons.chevronRight, color: AppColors.textMuted),
                   ],
                 ),
               ),
@@ -421,7 +422,7 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                   ),
                   SizedBox(width: 2),
-                  Icon(Icons.chevron_right,
+                  Icon(LucideIcons.chevronRight,
                       size: 16, color: AppColors.questBlue),
                 ],
               ),
@@ -450,7 +451,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 child: Column(
                   children: [
-                    const Icon(Icons.video_library_outlined,
+                    const Icon(LucideIcons.film,
                         size: 36, color: AppColors.textMuted),
                     const SizedBox(height: 10),
                     const Text(
@@ -484,7 +485,7 @@ class ProfileScreen extends ConsumerWidget {
                         HapticFeedback.lightImpact();
                         context.push('/create');
                       },
-                      icon: const Icon(Icons.add, size: 16),
+                      icon: const Icon(LucideIcons.plus, size: 16),
                       label: const Text('Create Video',
                           style: TextStyle(fontSize: 12.5)),
                     ),
@@ -550,7 +551,7 @@ class ProfileScreen extends ConsumerWidget {
                       errorBuilder: (_, _, _) => Container(
                         color: const Color(0xFF1E293B),
                         child: const Center(
-                          child: Icon(Icons.play_circle_outline,
+                          child: Icon(LucideIcons.circlePlay,
                               color: Colors.white54, size: 36),
                         ),
                       ),
@@ -561,7 +562,7 @@ class ProfileScreen extends ConsumerWidget {
                       errorBuilder: (_, _, _) => Container(
                         color: const Color(0xFF1E293B),
                         child: const Center(
-                          child: Icon(Icons.play_circle_outline,
+                          child: Icon(LucideIcons.circlePlay,
                               color: Colors.white54, size: 36),
                         ),
                       ),
@@ -570,7 +571,7 @@ class ProfileScreen extends ConsumerWidget {
               Container(
                 color: const Color(0xFF1E293B),
                 child: const Center(
-                  child: Icon(Icons.play_circle_outline,
+                  child: Icon(LucideIcons.circlePlay,
                       color: Colors.white54, size: 36),
                 ),
               ),
@@ -639,7 +640,7 @@ class ProfileScreen extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.visibility,
+                          const Icon(LucideIcons.eye,
                               size: 11, color: Colors.white70),
                           const SizedBox(width: 2.5),
                           Text(
@@ -654,7 +655,7 @@ class ProfileScreen extends ConsumerWidget {
                       ),
                       Row(
                         children: [
-                          const Icon(Icons.favorite,
+                          const Icon(LucideIcons.heart,
                               size: 11, color: Colors.redAccent),
                           const SizedBox(width: 2.5),
                           Text(
@@ -703,7 +704,7 @@ class ProfileScreen extends ConsumerWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.arrow_forward_rounded,
+                LucideIcons.arrowRight,
                 color: AppColors.questBlue,
                 size: 22,
               ),
@@ -746,7 +747,7 @@ class ProfileScreen extends ConsumerWidget {
       child: Column(
         children: [
           Icon(
-            unlocked ? icon : Icons.lock_outline,
+            unlocked ? icon : LucideIcons.lock,
             color: unlocked ? color : AppColors.textMuted,
             size: 28,
           ),

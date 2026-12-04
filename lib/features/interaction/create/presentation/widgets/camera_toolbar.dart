@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -54,7 +55,7 @@ class CameraToolbar extends StatelessWidget {
         children: [
           // Flip Camera
           _buildToolbarIcon(
-            icon: Icons.sync,
+            icon: LucideIcons.refreshCw,
             onTap: onSwitchCamera,
             tooltip: 'Flip Camera',
           ),
@@ -63,8 +64,8 @@ class CameraToolbar extends StatelessWidget {
           // Timer (Off, 3s, 10s)
           _buildToolbarIcon(
             icon: timerSeconds == 0
-                ? Icons.timer_outlined
-                : Icons.timer,
+                ? LucideIcons.timer
+                : LucideIcons.timer,
             badgeText: timerSeconds > 0 ? '${timerSeconds}s' : null,
             onTap: onCycleTimer,
             tooltip: 'Timer',
@@ -156,8 +157,8 @@ class CameraToolbar extends StatelessWidget {
             onTap: onToggleToolbarExpanded,
             child: Icon(
               isToolbarExpanded
-                  ? Icons.keyboard_arrow_up
-                  : Icons.keyboard_arrow_down,
+                  ? LucideIcons.chevronUp
+                  : LucideIcons.chevronDown,
               color: Colors.white70,
               size: 22,
             ),
@@ -168,10 +169,10 @@ class CameraToolbar extends StatelessWidget {
             const SizedBox(height: 12),
             _buildToolbarIcon(
               icon: flashMode == FlashMode.torch
-                  ? Icons.flash_on
+                  ? LucideIcons.zap
                   : flashMode == FlashMode.auto
-                      ? Icons.flash_auto
-                      : Icons.flash_off,
+                      ? LucideIcons.zap
+                      : LucideIcons.zapOff,
               color: flashMode != FlashMode.off
                   ? AppColors.gold
                   : Colors.white,

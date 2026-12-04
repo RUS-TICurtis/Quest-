@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,7 @@ class Community {
     required this.category,
     this.memberCount = 1,
     this.accentColor = AppColors.questBlue,
-    this.icon = Icons.groups,
+    this.icon = LucideIcons.users,
     this.tags = const ['General', 'Networking'],
     this.bannerUrl,
   });
@@ -71,23 +72,23 @@ class Community {
   }
 
   static IconData _getCommunityIcon(int? codePoint) {
-    if (codePoint == Icons.phone_android.codePoint) return Icons.phone_android;
-    if (codePoint == Icons.rocket_launch_outlined.codePoint) {
-      return Icons.rocket_launch_outlined;
+    if (codePoint == LucideIcons.smartphone.codePoint) return LucideIcons.smartphone;
+    if (codePoint == LucideIcons.rocket.codePoint) {
+      return LucideIcons.rocket;
     }
-    if (codePoint == Icons.palette_outlined.codePoint) {
-      return Icons.palette_outlined;
+    if (codePoint == LucideIcons.palette.codePoint) {
+      return LucideIcons.palette;
     }
-    if (codePoint == Icons.directions_run.codePoint) {
-      return Icons.directions_run;
+    if (codePoint == LucideIcons.footprints.codePoint) {
+      return LucideIcons.footprints;
     }
-    if (codePoint == Icons.psychology_outlined.codePoint) {
-      return Icons.psychology_outlined;
+    if (codePoint == LucideIcons.brain.codePoint) {
+      return LucideIcons.brain;
     }
-    if (codePoint == Icons.photo_camera_outlined.codePoint) {
-      return Icons.photo_camera_outlined;
+    if (codePoint == LucideIcons.camera.codePoint) {
+      return LucideIcons.camera;
     }
-    return Icons.groups;
+    return LucideIcons.users;
   }
 
   Map<String, dynamic> toJson() {

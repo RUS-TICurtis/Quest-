@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -55,7 +56,7 @@ class EditStickerDrawer extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             child: Row(
               children: [
-                Icon(Icons.emoji_emotions_rounded,
+                Icon(LucideIcons.smile,
                     color: colors.questBlue, size: 22),
                 const SizedBox(width: 8),
                 Text(

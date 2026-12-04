@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,7 +99,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
         appBar: AppBar(
           backgroundColor: context.colors.background,
           leading: IconButton(
-            icon: Icon(Icons.arrow_back, color: context.colors.textPrimary),
+            icon: Icon(LucideIcons.arrowLeft, color: context.colors.textPrimary),
             onPressed: () {
               if (context.canPop()) {
                 context.pop();
@@ -160,7 +161,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
               style: TextStyle(color: context.colors.textPrimary),
             ),
             leading: IconButton(
-              icon: Icon(Icons.arrow_back, color: context.colors.textPrimary),
+              icon: Icon(LucideIcons.arrowLeft, color: context.colors.textPrimary),
               onPressed: () {
                 HapticFeedback.lightImpact();
                 if (context.canPop()) {
@@ -226,7 +227,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               vertical: 10,
                             ),
                           ),
-                          icon: Icon(Icons.chat_bubble_outline, size: 16),
+                          icon: Icon(LucideIcons.messageCircle, size: 16),
                           label: Text(
                             'Message',
                             style: TextStyle(fontWeight: FontWeight.bold),
@@ -257,7 +258,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                             ),
                           ),
                           child: Icon(
-                            _hasEndorsed ? Icons.star : Icons.star_border,
+                            _hasEndorsed ? LucideIcons.star : LucideIcons.star,
                             size: 18,
                           ),
                           onPressed: () {
@@ -273,7 +274,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                   content: Row(
                                     children: [
                                       Icon(
-                                        Icons.workspace_premium,
+                                        LucideIcons.award,
                                         color: context.colors.gold,
                                       ),
                                       SizedBox(width: 10),
@@ -412,7 +413,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               _buildStatItem(
                                 'Total XP',
                                 '$currentXp',
-                                Icons.bolt,
+                                LucideIcons.zap,
                                 context.colors.gold,
                               ),
                               Container(
@@ -423,7 +424,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               _buildStatItem(
                                 'Streak',
                                 '$streak Days',
-                                Icons.local_fire_department,
+                                LucideIcons.flame,
                                 context.colors.crimson,
                               ),
                               Container(
@@ -434,7 +435,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                               _buildStatItem(
                                 'Badges',
                                 '${badges.length}',
-                                Icons.military_tech,
+                                LucideIcons.award,
                                 context.colors.emerald,
                               ),
                             ],
@@ -549,7 +550,7 @@ class _MemberProfileScreenState extends ConsumerState<MemberProfileScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Icon(
-                                    Icons.workspace_premium,
+                                    LucideIcons.award,
                                     color: context.colors.gold,
                                     size: 16,
                                   ),

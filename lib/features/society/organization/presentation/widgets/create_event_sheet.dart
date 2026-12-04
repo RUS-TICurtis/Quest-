@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/shared/widgets/quest_button.dart';
@@ -148,7 +149,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
             Row(
               children: [
                 Icon(
-                  Icons.event_available,
+                  LucideIcons.calendarCheck,
                   color: context.colors.emerald,
                   size: 24,
                 ),
@@ -204,7 +205,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
               decoration: InputDecoration(
                 labelText: 'Location / Venue / Link',
                 prefixIcon: Icon(
-                  Icons.location_on,
+                  LucideIcons.mapPin,
                   color: context.colors.questBlue,
                 ),
                 labelStyle: TextStyle(color: context.colors.textMuted),
@@ -289,7 +290,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
                       ),
                     ),
                     icon: Icon(
-                      Icons.calendar_today,
+                      LucideIcons.calendar,
                       color: context.colors.questBlue,
                       size: 18,
                     ),
@@ -319,7 +320,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
                       ),
                     ),
                     icon: Icon(
-                      Icons.access_time,
+                      LucideIcons.clock,
                       color: context.colors.questBlue,
                       size: 18,
                     ),
@@ -374,7 +375,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
               label: 'Publish Event (+100 Host XP)',
               variant: QuestButtonVariant.primary,
               isFullWidth: true,
-              icon: Icons.rocket_launch,
+              icon: LucideIcons.rocket,
               onPressed: _submit,
             ),
           ],

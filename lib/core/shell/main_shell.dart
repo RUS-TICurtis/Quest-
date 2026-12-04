@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -64,7 +65,7 @@ class MainShell extends ConsumerWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: const [
-                    Icon(Icons.wifi_off, size: 14, color: Colors.black87),
+                    Icon(LucideIcons.wifiOff, size: 14, color: Colors.black87),
                     SizedBox(width: 6),
                     Text(
                       'Offline Mode — actions will sync when reconnected',
@@ -127,7 +128,7 @@ class MainShell extends ConsumerWidget {
                           ],
                         ),
                         child: const Center(
-                          child: Icon(Icons.bolt, color: Colors.white, size: 22),
+                          child: Icon(LucideIcons.zap, color: Colors.white, size: 22),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -144,18 +145,18 @@ class MainShell extends ConsumerWidget {
                 ),
                 destinations: [
                   const NavigationRailDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
+                    icon: Icon(LucideIcons.house),
+                    selectedIcon: Icon(LucideIcons.house),
                     label: Text('Home'),
                   ),
                   const NavigationRailDestination(
-                    icon: Icon(Icons.explore_outlined),
-                    selectedIcon: Icon(Icons.explore),
+                    icon: Icon(LucideIcons.compass),
+                    selectedIcon: Icon(LucideIcons.compass),
                     label: Text('Explore'),
                   ),
                   const NavigationRailDestination(
-                    icon: Icon(Icons.add_circle_outline, size: 28),
-                    selectedIcon: Icon(Icons.add_circle, size: 28),
+                    icon: Icon(LucideIcons.camera, size: 24),
+                    selectedIcon: Icon(LucideIcons.camera, size: 24),
                     label: Text('Create'),
                   ),
                   NavigationRailDestination(
@@ -164,8 +165,8 @@ class MainShell extends ConsumerWidget {
                     label: const Text('Connect'),
                   ),
                   const NavigationRailDestination(
-                    icon: Icon(Icons.person_outline),
-                    selectedIcon: Icon(Icons.person),
+                    icon: Icon(LucideIcons.user),
+                    selectedIcon: Icon(LucideIcons.user),
                     label: Text('You'),
                   ),
                 ],
@@ -209,18 +210,18 @@ class MainShell extends ConsumerWidget {
                     const TextStyle(fontWeight: FontWeight.normal, fontSize: 11),
                 items: [
                   const BottomNavigationBarItem(
-                    icon: Icon(Icons.home_outlined),
-                    activeIcon: Icon(Icons.home),
+                    icon: Icon(LucideIcons.house),
+                    activeIcon: Icon(LucideIcons.house),
                     label: 'Home',
                   ),
                   const BottomNavigationBarItem(
-                    icon: Icon(Icons.explore_outlined),
-                    activeIcon: Icon(Icons.explore),
+                    icon: Icon(LucideIcons.compass),
+                    activeIcon: Icon(LucideIcons.compass),
                     label: 'Explore',
                   ),
                   const BottomNavigationBarItem(
-                    icon: Icon(Icons.add_circle_outline, size: 28),
-                    activeIcon: Icon(Icons.add_circle, size: 28),
+                    icon: Icon(LucideIcons.camera, size: 24),
+                    activeIcon: Icon(LucideIcons.camera, size: 24),
                     label: 'Create',
                   ),
                   BottomNavigationBarItem(
@@ -229,8 +230,8 @@ class MainShell extends ConsumerWidget {
                     label: 'Connect',
                   ),
                   const BottomNavigationBarItem(
-                    icon: Icon(Icons.person_outline),
-                    activeIcon: Icon(Icons.person),
+                    icon: Icon(LucideIcons.user),
+                    activeIcon: Icon(LucideIcons.user),
                     label: 'You',
                   ),
                 ],
@@ -246,7 +247,7 @@ class MainShell extends ConsumerWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Icon(isActive ? Icons.people_alt : Icons.people_alt_outlined),
+        Icon(isActive ? LucideIcons.users : LucideIcons.users),
         if (unreadCount > 0)
           Positioned(
             right: -2,

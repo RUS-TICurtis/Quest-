@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -71,7 +72,7 @@ class ActiveStagesCarousel extends ConsumerWidget {
                       minimumSize: Size.zero,
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    icon: Icon(Icons.add, size: 16, color: context.colors.crimson),
+                    icon: Icon(LucideIcons.plus, size: 16, color: context.colors.crimson),
                     label: Text(
                       'Host Stage',
                       style: TextStyle(
@@ -105,7 +106,7 @@ class ActiveStagesCarousel extends ConsumerWidget {
                   ),
                   child: Row(
                     children: [
-                      Icon(Icons.mic_none_rounded, color: context.colors.textMuted, size: 24),
+                      Icon(LucideIcons.mic, color: context.colors.textMuted, size: 24),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Text(
@@ -229,7 +230,7 @@ class ActiveStagesCarousel extends ConsumerWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.headset_rounded, size: 12, color: context.colors.textMuted),
+                  Icon(LucideIcons.headphones, size: 12, color: context.colors.textMuted),
                   const SizedBox(width: 4),
                   Text(
                     '$totalParticipants',

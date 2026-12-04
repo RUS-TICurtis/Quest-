@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -46,7 +47,7 @@ class EditBottomBar extends StatelessWidget {
                     ),
                   ),
                   SizedBox(width: 8),
-                  Icon(Icons.arrow_forward_rounded, size: 20),
+                  Icon(LucideIcons.arrowRight, size: 20),
                 ],
               ),
             ),

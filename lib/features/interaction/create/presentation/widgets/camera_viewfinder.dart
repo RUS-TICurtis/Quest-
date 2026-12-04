@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -51,7 +52,7 @@ class CameraViewfinder extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  Icons.videocam_off_outlined,
+                  LucideIcons.videoOff,
                   size: 48,
                   color: context.colors.questBlue,
                 ),
@@ -94,7 +95,7 @@ class CameraViewfinder extends StatelessWidget {
                       HapticFeedback.lightImpact();
                       onRetryCamera();
                     },
-                    icon: const Icon(Icons.refresh, size: 18),
+                    icon: const Icon(LucideIcons.refreshCw, size: 18),
                     label: const Text('Try Again'),
                   ),
                   ElevatedButton.icon(
@@ -107,7 +108,7 @@ class CameraViewfinder extends StatelessWidget {
                       ),
                     ),
                     onPressed: onOpenGallery,
-                    icon: const Icon(Icons.photo_library, size: 18),
+                    icon: const Icon(LucideIcons.images, size: 18),
                     label: const Text('Open Gallery'),
                   ),
                 ],

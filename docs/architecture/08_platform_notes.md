@@ -1,4 +1,4 @@
-_Last Modified: 2026-11-04_
+_Last Modified: 2026-12-03_
 
 # 8. Platform Notes
 
@@ -30,7 +30,6 @@ _Last Modified: 2026-11-04_
 
 **Notes:**
 - `google_fonts` requires internet access on first launch for font download; subsequent loads use cache
-- `url_launcher` requires LSApplicationQueriesSchemes for `sms` in Info.plist for offline SMS fallback in chat
 
 ## Web
 

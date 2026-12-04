@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 // ignore_for_file: implementation_imports
 
 import 'dart:convert';
@@ -488,7 +489,7 @@ class AppCustomSearchViewState extends SearchViewState {
                   },
                   color: widget.config.searchViewConfig.buttonIconColor,
                   icon: const Icon(
-                    Icons.arrow_back,
+                    LucideIcons.arrowLeft,
                   ),
                 ),
                 Expanded(

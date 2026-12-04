@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -178,7 +179,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                 color: colors.crimson.withOpacity(0.12),
                 shape: BoxShape.circle,
               ),
-              child: Icon(Icons.error_outline, color: colors.crimson, size: 40),
+              child: Icon(LucideIcons.circleAlert, color: colors.crimson, size: 40),
             ),
             const SizedBox(height: 18),
             Text(
@@ -264,7 +265,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                   ),
                   child: const Center(
                     child: Icon(
-                      Icons.hub_outlined,
+                      LucideIcons.network,
                       color: Colors.white,
                       size: 24,
                     ),
@@ -309,7 +310,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock, color: colors.emerald, size: 12),
+                      Icon(LucideIcons.lock, color: colors.emerald, size: 12),
                       const SizedBox(width: 4),
                       Text(
                         'OAuth 2.1',
@@ -345,7 +346,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                         : null,
                     child: details.clientLogoUrl == null
                         ? Icon(
-                            Icons.developer_board,
+                            LucideIcons.cpu,
                             color: colors.questBlue,
                             size: 24,
                           )
@@ -367,7 +368,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            Icon(Icons.link, size: 13, color: colors.textMuted),
+                            Icon(LucideIcons.link, size: 13, color: colors.textMuted),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
@@ -441,7 +442,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                       ],
                     ),
                   ),
-                  Icon(Icons.check_circle, color: colors.emerald, size: 16),
+                  Icon(LucideIcons.circleCheck, color: colors.emerald, size: 16),
                 ],
               ),
             ),
@@ -472,7 +473,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.shield_outlined, size: 16, color: colors.textMuted),
+                Icon(LucideIcons.shield, size: 16, color: colors.textMuted),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -560,30 +561,30 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
 
     switch (scope.toLowerCase()) {
       case 'profile':
-        icon = Icons.account_circle_outlined;
+        icon = LucideIcons.circleUser;
         title = 'Basic Profile Info';
         subtitle =
             'Access your display name, handle (@username), avatar, and level/XP';
         break;
       case 'email':
-        icon = Icons.email_outlined;
+        icon = LucideIcons.mail;
         title = 'Email Address';
         subtitle = 'View your primary registered email';
         break;
       case 'offline_access':
-        icon = Icons.sync_outlined;
+        icon = LucideIcons.refreshCw;
         title = 'Offline Access';
         subtitle =
             'Maintain access to perform actions when you are not actively present';
         break;
       case 'openid':
-        icon = Icons.verified_user_outlined;
+        icon = LucideIcons.shieldCheck;
         title = 'Identity Verification';
         subtitle =
             'Confirm your unique Quest explorer account ID with OpenID Connect';
         break;
       default:
-        icon = Icons.extension_outlined;
+        icon = LucideIcons.puzzle;
         title = scope;
         subtitle = 'Custom permission requested by third-party application';
         break;

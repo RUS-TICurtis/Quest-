@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -748,7 +749,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                                             ),
                                           ),
                                           child: const Icon(
-                                            Icons.photo_library_outlined,
+                                            LucideIcons.images,
                                             color: Colors.white,
                                             size: 22,
                                           ),
@@ -785,7 +786,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                                         border: Border.all(color: Colors.white, width: 2),
                                       ),
                                       child: const Icon(
-                                        Icons.palette_outlined,
+                                        LucideIcons.palette,
                                         color: Colors.white,
                                         size: 20,
                                       ),
@@ -842,7 +843,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                                       ),
                                       child: isTextMode
                                           ? const Icon(
-                                              Icons.arrow_forward,
+                                              LucideIcons.arrowRight,
                                               color: Colors.white,
                                               size: 28,
                                             )
@@ -876,7 +877,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                                             ),
                                           ),
                                           child: const Icon(
-                                            Icons.sync,
+                                            LucideIcons.refreshCw,
                                             color: Colors.white,
                                             size: 22,
                                           ),

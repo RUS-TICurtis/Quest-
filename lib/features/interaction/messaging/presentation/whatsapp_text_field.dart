@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -252,21 +253,21 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                   children: [
                     if (config.showCamera)
                       _buildSheetItem(
-                        icon: Icons.camera_alt_rounded,
+                        icon: LucideIcons.camera,
                         label: 'Camera',
                         color: Colors.pink,
                         onTap: () => _pickImage(ImageSource.camera),
                       ),
                     if (config.showGallery)
                       _buildSheetItem(
-                        icon: Icons.photo_library_rounded,
+                        icon: LucideIcons.images,
                         label: 'Gallery',
                         color: Colors.purple,
                         onTap: () => _pickImage(ImageSource.gallery),
                       ),
                     if (config.showAudio)
                       _buildSheetItem(
-                        icon: Icons.headphones_rounded,
+                        icon: LucideIcons.headphones,
                         label: 'Audio',
                         color: Colors.orange,
                         onTap: () {
@@ -277,7 +278,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                       ),
                     if (config.showDoc)
                       _buildSheetItem(
-                        icon: Icons.description_rounded,
+                        icon: LucideIcons.fileText,
                         label: 'Document',
                         color: Colors.blue,
                         onTap: () {
@@ -288,7 +289,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                       ),
                     if (config.showContact)
                       _buildSheetItem(
-                        icon: Icons.person_rounded,
+                        icon: LucideIcons.user,
                         label: 'Contact',
                         color: Colors.teal,
                         onTap: () {
@@ -356,13 +357,13 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
         (isDark ? const Color(0xFF1F1F1F) : Colors.white);
     
     final Color sendColor = widget.sendButtonColor ?? const Color(0xFF1A8927);
-    final IconData sendIconData = widget.sendIcon ?? widget.sendButtonIcon ?? Icons.send_rounded;
+    final IconData sendIconData = widget.sendIcon ?? widget.sendButtonIcon ?? LucideIcons.send;
     
     // Toggle between keyboard and sentiment emoji icons
     final IconData emojIconData = widget.emojiIcon ?? 
-        (widget.emojiPickerVisible ? Icons.keyboard_rounded : Icons.sentiment_satisfied_alt_rounded);
+        (widget.emojiPickerVisible ? LucideIcons.keyboard : LucideIcons.smile);
     
-    final IconData attachIconData = widget.attachmentIcon ?? Icons.attach_file_rounded;
+    final IconData attachIconData = widget.attachmentIcon ?? LucideIcons.paperclip;
 
     return Container(
       padding: const EdgeInsets.only(left: 8, right: 8, top: 6, bottom: 16),
@@ -528,7 +529,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                           ),
                         )
                       : Icon(
-                          _hasText ? sendIconData : Icons.send_rounded, // Shows Mic when empty like WhatsApp
+                          _hasText ? sendIconData : LucideIcons.send, // Shows Mic when empty like WhatsApp
                           color: _hasText 
                               ? Colors.white 
                               : (isDark ? Colors.grey[400] : Colors.grey[600]),

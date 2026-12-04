@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -200,7 +201,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(Icons.photo_outlined, color: Color(0xFF2AABEE)),
+              leading: const Icon(LucideIcons.image, color: Color(0xFF2AABEE)),
               title: const Text('Send Photo', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -208,7 +209,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.videocam_outlined, color: Color(0xFF2AABEE)),
+              leading: const Icon(LucideIcons.video, color: Color(0xFF2AABEE)),
               title: const Text('Send Video', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -481,7 +482,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             style: const TextStyle(color: Colors.white, fontSize: 17),
           ),
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back, color: Colors.white),
+            icon: const Icon(LucideIcons.arrowLeft, color: Colors.white),
             onPressed: () => context.pop(),
           ),
         ),
@@ -661,7 +662,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          const Icon(Icons.push_pin, color: Color(0xFF2AABEE), size: 18),
+          const Icon(LucideIcons.pin, color: Color(0xFF2AABEE), size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
@@ -863,7 +864,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              const Icon(Icons.play_circle_fill, color: Colors.white, size: 48),
+              const Icon(LucideIcons.circlePlay, color: Colors.white, size: 48),
               if (msg.text.isNotEmpty)
                 Positioned(
                   bottom: 8,

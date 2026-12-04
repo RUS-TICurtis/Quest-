@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -163,7 +164,7 @@ class _StartStageSheetState extends ConsumerState<StartStageSheet> {
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(
-                        Icons.mic_rounded,
+                        LucideIcons.mic,
                         color: context.colors.crimson,
                         size: 20,
                       ),
@@ -337,7 +338,7 @@ class _StartStageSheetState extends ConsumerState<StartStageSheet> {
                         : const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.record_voice_over_rounded, color: Colors.white, size: 18),
+                              Icon(LucideIcons.audioWaveform, color: Colors.white, size: 18),
                               SizedBox(width: 8),
                               Text(
                                 'Go Live Now',

@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors.dart';
@@ -42,7 +43,7 @@ class RadarCheckInBar extends StatelessWidget {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      const Icon(Icons.bolt, color: AppColors.gold, size: 14),
+                      const Icon(LucideIcons.zap, color: AppColors.gold, size: 14),
                       const SizedBox(width: 4),
                       Text(
                         '+${hub.xpBonus} XP Verified Check-in Bonus',
@@ -95,7 +96,7 @@ class RadarCheckInBar extends StatelessWidget {
                       : BorderSide.none,
                 ),
               ),
-              icon: Icon(isCheckedIn ? Icons.logout : Icons.verified, size: 20),
+              icon: Icon(isCheckedIn ? LucideIcons.logOut : LucideIcons.badgeCheck, size: 20),
               label: Text(
                 isCheckedIn
                     ? 'Leave & Check Out'

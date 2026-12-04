@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -31,7 +32,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
         backgroundColor: colors.surface,
         elevation: 0.5,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
           onPressed: () => context.pop(),
         ),
         title: Text(
@@ -44,7 +45,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
         ),
         actions: [
           IconButton(
-            icon: Icon(Icons.refresh, color: colors.questBlue),
+            icon: Icon(LucideIcons.refreshCw, color: colors.questBlue),
             tooltip: 'Refresh',
             onPressed: () {
               HapticFeedback.lightImpact();
@@ -63,7 +64,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.error_outline, size: 48, color: colors.crimson),
+                Icon(LucideIcons.circleAlert, size: 48, color: colors.crimson),
                 const SizedBox(height: 16),
                 Text(
                   'Failed to load uploaded videos',
@@ -83,7 +84,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                 ElevatedButton.icon(
                   onPressed: () =>
                       ref.read(creatorVideosProvider.notifier).refresh(),
-                  icon: const Icon(Icons.refresh, size: 18),
+                  icon: const Icon(LucideIcons.refreshCw, size: 18),
                   label: const Text('Try Again'),
                 ),
               ],
@@ -233,25 +234,25 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
               _metricStat(
-                icon: Icons.visibility_rounded,
+                icon: LucideIcons.eye,
                 value: '$totalViews',
                 label: 'Views',
                 color: colors.questBlue,
               ),
               _metricStat(
-                icon: Icons.favorite_rounded,
+                icon: LucideIcons.heart,
                 value: '$totalLikes',
                 label: 'Likes',
                 color: Colors.redAccent,
               ),
               _metricStat(
-                icon: Icons.chat_bubble_rounded,
+                icon: LucideIcons.messageCircle,
                 value: '$totalComments',
                 label: 'Comments',
                 color: colors.gold,
               ),
               _metricStat(
-                icon: Icons.share_rounded,
+                icon: LucideIcons.share2,
                 value: '$totalShares',
                 label: 'Shares',
                 color: AppColors.emerald,
@@ -393,7 +394,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                       ),
                       // Context Action Menu
                       PopupMenuButton<String>(
-                        icon: Icon(Icons.more_vert,
+                        icon: Icon(LucideIcons.ellipsisVertical,
                             size: 20, color: colors.textMuted),
                         color: colors.surface,
                         shape: RoundedRectangleBorder(
@@ -415,7 +416,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                             value: 'edit',
                             child: Row(
                               children: [
-                                Icon(Icons.edit_outlined, size: 18),
+                                Icon(LucideIcons.pencil, size: 18),
                                 SizedBox(width: 10),
                                 Text('Edit Details'),
                               ],
@@ -425,7 +426,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                             value: 'visibility',
                             child: Row(
                               children: [
-                                Icon(Icons.visibility_outlined, size: 18),
+                                Icon(LucideIcons.eye, size: 18),
                                 SizedBox(width: 10),
                                 Text('Change Visibility'),
                               ],
@@ -435,7 +436,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                             value: 'share',
                             child: Row(
                               children: [
-                                Icon(Icons.share_outlined, size: 18),
+                                Icon(LucideIcons.share2, size: 18),
                                 SizedBox(width: 10),
                                 Text('Share Video'),
                               ],
@@ -445,7 +446,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                             value: 'delete',
                             child: Row(
                               children: [
-                                Icon(Icons.delete_outline,
+                                Icon(LucideIcons.trash2,
                                     size: 18, color: Colors.redAccent),
                                 SizedBox(width: 10),
                                 Text(
@@ -476,10 +477,10 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                     children: [
                       _pillBadge(
                         icon: video.visibility == 'private'
-                            ? Icons.lock_outline
+                            ? LucideIcons.lock
                             : (video.visibility == 'followers'
-                                ? Icons.people_outline
-                                : Icons.public_outlined),
+                                ? LucideIcons.users
+                                : LucideIcons.globe),
                         value: video.visibility.isEmpty
                             ? 'Public'
                             : (video.visibility[0].toUpperCase() +
@@ -487,22 +488,22 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                         color: colors.questBlue,
                       ),
                       _pillBadge(
-                        icon: Icons.visibility_outlined,
+                        icon: LucideIcons.eye,
                         value: '${video.viewCount}',
                         color: colors.questBlue,
                       ),
                       _pillBadge(
-                        icon: Icons.favorite_border,
+                        icon: LucideIcons.heart,
                         value: '${video.likeCount}',
                         color: Colors.redAccent,
                       ),
                       _pillBadge(
-                        icon: Icons.chat_bubble_outline,
+                        icon: LucideIcons.messageCircle,
                         value: '${video.commentCount}',
                         color: colors.gold,
                       ),
                       _pillBadge(
-                        icon: Icons.share_outlined,
+                        icon: LucideIcons.share2,
                         value: '${video.shareCount}',
                         color: AppColors.emerald,
                       ),
@@ -551,7 +552,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
       color: const Color(0xFF1E293B),
       child: const Center(
         child: Icon(
-          Icons.play_circle_outline_rounded,
+          LucideIcons.circlePlay,
           color: Colors.white54,
           size: 32,
         ),
@@ -575,7 +576,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.videocam_outlined,
+                LucideIcons.video,
                 size: 42,
                 color: colors.questBlue,
               ),
@@ -615,7 +616,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
                 HapticFeedback.lightImpact();
                 context.push('/create');
               },
-              icon: const Icon(Icons.videocam_rounded, size: 20),
+              icon: const Icon(LucideIcons.video, size: 20),
               label: const Text(
                 'Record Video Experience',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
@@ -728,13 +729,13 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
               ),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(Icons.public, color: AppColors.emerald),
+                leading: const Icon(LucideIcons.globe, color: AppColors.emerald),
                 title: Text('Public',
                     style: TextStyle(color: colors.textPrimary)),
                 subtitle: Text('Visible to anyone on Quest',
                     style: TextStyle(color: colors.textMuted, fontSize: 12)),
                 trailing: video.visibility == 'public'
-                    ? const Icon(Icons.check, color: AppColors.emerald)
+                    ? const Icon(LucideIcons.check, color: AppColors.emerald)
                     : null,
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -747,13 +748,13 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
               ),
               ListTile(
                 leading:
-                    Icon(Icons.people_alt_outlined, color: colors.questBlue),
+                    Icon(LucideIcons.users, color: colors.questBlue),
                 title: Text('Followers Only',
                     style: TextStyle(color: colors.textPrimary)),
                 subtitle: Text('Only your connections can see this',
                     style: TextStyle(color: colors.textMuted, fontSize: 12)),
                 trailing: video.visibility == 'followers'
-                    ? Icon(Icons.check, color: colors.questBlue)
+                    ? Icon(LucideIcons.check, color: colors.questBlue)
                     : null,
                 onTap: () async {
                   Navigator.pop(ctx);
@@ -766,13 +767,13 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
               ),
               ListTile(
                 leading:
-                    const Icon(Icons.lock_outline, color: Colors.orangeAccent),
+                    const Icon(LucideIcons.lock, color: Colors.orangeAccent),
                 title: Text('Private',
                     style: TextStyle(color: colors.textPrimary)),
                 subtitle: Text('Only you can view this video',
                     style: TextStyle(color: colors.textMuted, fontSize: 12)),
                 trailing: video.visibility == 'private'
-                    ? const Icon(Icons.check, color: Colors.orangeAccent)
+                    ? const Icon(LucideIcons.check, color: Colors.orangeAccent)
                     : null,
                 onTap: () async {
                   Navigator.pop(ctx);

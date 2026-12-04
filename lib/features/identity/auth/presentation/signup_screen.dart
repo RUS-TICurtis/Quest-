@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -306,7 +307,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                     ],
                                   ),
                                   child: const Icon(
-                                    Icons.auto_awesome,
+                                    LucideIcons.sparkles,
                                     color: Colors.white,
                                     size: 28,
                                   ),
@@ -357,7 +358,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                   label: 'Continue with Google',
                                   isFullWidth: true,
                                   variant: QuestButtonVariant.secondary,
-                                  icon: Icons.g_mobiledata_rounded,
+                                  icon: LucideIcons.globe,
                                   onPressed: _handleGoogleSignIn,
                                 ),
                                 
@@ -400,7 +401,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.person_outline,
+                                      LucideIcons.user,
                                       color: context.colors.questBlue,
                                     ),
                                     filled: true,
@@ -447,7 +448,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.email_outlined,
+                                      LucideIcons.mail,
                                       color: context.colors.questBlue,
                                     ),
                                     filled: true,
@@ -499,14 +500,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.lock_outline,
+                                      LucideIcons.lock,
                                       color: context.colors.questBlue,
                                     ),
                                     suffixIcon: IconButton(
                                       icon: Icon(
                                         _obscurePassword
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
+                                            ? LucideIcons.eyeOff
+                                            : LucideIcons.eye,
                                         color: context.colors.textMuted,
                                       ),
                                       onPressed: () => setState(
@@ -560,14 +561,14 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                       color: context.colors.textMuted,
                                     ),
                                     prefixIcon: Icon(
-                                      Icons.lock_outline,
+                                      LucideIcons.lock,
                                       color: context.colors.questBlue,
                                     ),
                                     suffixIcon: IconButton(
                                       icon: Icon(
                                         _obscureConfirmPassword
-                                            ? Icons.visibility_off
-                                            : Icons.visibility,
+                                            ? LucideIcons.eyeOff
+                                            : LucideIcons.eye,
                                         color: context.colors.textMuted,
                                       ),
                                       onPressed: () => setState(
@@ -610,7 +611,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                 // Submit Button
                                 QuestButton(
                                   label: _isLoading ? 'Please wait...' : 'Create Account',
-                                  icon: Icons.rocket_launch,
+                                  icon: LucideIcons.rocket,
                                   isFullWidth: true,
                                   onPressed: _isLoading ? null : _submit,
                                 ),

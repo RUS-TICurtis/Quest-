@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -163,7 +164,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: context.colors.textPrimary),
+          icon: Icon(LucideIcons.arrowLeft, color: context.colors.textPrimary),
           onPressed: () {
             HapticFeedback.lightImpact();
             context.pop();
@@ -218,7 +219,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.military_tech,
+                        LucideIcons.award,
                         color: AppColors.gold,
                         size: 20,
                       ),
@@ -259,7 +260,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                       ),
                     ),
                     Icon(
-                      Icons.arrow_forward_ios,
+                      LucideIcons.chevronRight,
                       size: 14,
                       color: context.colors.textMuted,
                     ),
@@ -302,7 +303,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                   color: context.colors.questBlue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Icon(Icons.group_add, color: context.colors.questBlue),
+                child: Icon(LucideIcons.userPlus, color: context.colors.questBlue),
               ),
               title: Text(
                 'Tag People',
@@ -323,7 +324,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                 ),
               ),
               trailing: Icon(
-                Icons.arrow_forward_ios,
+                LucideIcons.chevronRight,
                 size: 14,
                 color: context.colors.textMuted,
               ),
@@ -341,7 +342,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  _selectedCommunity?.icon ?? Icons.groups,
+                  _selectedCommunity?.icon ?? LucideIcons.users,
                   color: _selectedCommunity?.accentColor ?? context.colors.emerald,
                 ),
               ),
@@ -364,7 +365,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                 ),
               ),
               trailing: Icon(
-                Icons.arrow_forward_ios,
+                LucideIcons.chevronRight,
                 size: 14,
                 color: context.colors.textMuted,
               ),
@@ -470,6 +471,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                           return;
                         }
 
+                        final router = GoRouter.of(context);
                         HapticFeedback.heavyImpact();
                         setState(() {
                           _isUploading = true;
@@ -481,7 +483,9 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
 
                         void updateStatus(String msg) {
                           if (mounted) setState(() => _uploadStatus = msg);
-                          AppNotificationService().showUploadProgress(msg);
+                          try {
+                            AppNotificationService().showUploadProgress(msg);
+                          } catch (_) {}
                         }
 
                         try {
@@ -658,12 +662,20 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                               );
                               if (storyJson != null) {
                                 try {
+                                  final userProfile = ref.read(userProvider).value;
+                                  final enrichedJson = Map<String, dynamic>.from(
+                                    storyJson as Map,
+                                  );
+                                  enrichedJson['authorName'] ??=
+                                      userProfile?.username ?? userProfile?.name ?? 'Explorer';
+                                  enrichedJson['authorAvatar'] ??= userProfile?.avatarUrl;
+                                  enrichedJson['isMe'] = true;
                                   final newStory = StoryItem.fromJson(
-                                    storyJson,
+                                    enrichedJson,
                                   );
                                   ref
                                       .read(storiesProvider.notifier)
-                                      .addStory(newStory);
+                                      .addStoryLocally(newStory);
                                 } catch (_) {}
                               }
                             }
@@ -746,11 +758,13 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                             } catch (_) {}
                           }
 
-                          await AppNotificationService().showUploadComplete(
-                            usedFallback: _usedFallback,
-                          );
+                          try {
+                            await AppNotificationService().showUploadComplete(
+                              usedFallback: _usedFallback,
+                            );
+                          } catch (_) {}
 
-                          if (!context.mounted) return;
+                          if (!mounted) return;
                           HapticFeedback.lightImpact();
 
                           final String snackMessage;
@@ -761,10 +775,10 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                 : _usedFallback
                                 ? '🎉 Shared via backup storage!'
                                 : '🎉 Experience Shared Successfully!';
-                            snackColor = context.colors.emerald;
+                            snackColor = this.context.colors.emerald;
                           } else {
                             snackMessage = '💾 Saved locally — syncing in background.';
-                            snackColor = context.colors.questBlue;
+                            snackColor = this.context.colors.questBlue;
                           }
 
                           // 1. Dispatch persistent floating snackbar on root messenger key
@@ -773,7 +787,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                             SnackBar(
                               content: Row(
                                 children: [
-                                  const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+                                  const Icon(LucideIcons.circleCheck, color: Colors.white, size: 20),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
@@ -791,30 +805,28 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                           );
 
                           // 2. Unwind navigation stack so the screen NEVER gets stuck
-                          if (mounted) {
-                            setState(() {
-                              _isUploading = false;
-                            });
-                          }
+                          setState(() {
+                            _isUploading = false;
+                          });
 
                           // Invalidate community posts if shared to a community
                           if (_shareToCommunities && _selectedCommunity != null) {
                             ref.invalidate(communityPostsProvider(_selectedCommunity!.id));
                           }
 
-                          if (context.mounted) {
-                            if (_shareToFeed) {
-                              context.go('/feed');
-                            } else if (_shareToStory) {
-                              context.go('/home');
-                            } else if (_shareToCommunities && _selectedCommunity != null) {
-                              context.go('/communities/${_selectedCommunity!.id}');
-                            } else {
-                              context.go('/feed');
-                            }
+                          if (_shareToFeed) {
+                            router.go('/feed');
+                          } else if (_shareToStory) {
+                            router.go('/home');
+                          } else if (_shareToCommunities && _selectedCommunity != null) {
+                            router.go('/communities/${_selectedCommunity!.id}');
+                          } else {
+                            router.go('/feed');
                           }
                         } catch (e) {
-                          await AppNotificationService().showUploadFailed();
+                          try {
+                            await AppNotificationService().showUploadFailed();
+                          } catch (_) {}
                           rootScaffoldMessengerKey.currentState?.removeCurrentSnackBar();
                           rootScaffoldMessengerKey.currentState?.showSnackBar(
                             SnackBar(

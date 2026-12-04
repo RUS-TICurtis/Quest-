@@ -113,6 +113,43 @@ class SupabaseChatRepository implements ChatRepository {
     return '$h12:$minute $period';
   }
 
+  static String _formatThreadListTime(String raw) {
+    if (raw.isEmpty) return '';
+    final dt = DateTime.tryParse(raw)?.toLocal();
+    if (dt == null) return raw; // already formatted like "11:35 AM"
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final msgDay = DateTime(dt.year, dt.month, dt.day);
+    final diff = today.difference(msgDay).inDays;
+    if (diff == 0) return _formatMessageTime(raw);
+    if (diff == 1) return 'Yesterday';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
+  LocalChatRoom _copyRoomWith(
+    LocalChatRoom room, {
+    String? lastMessageText,
+    String? lastMessageTime,
+    int? unreadCount,
+  }) {
+    return LocalChatRoom(
+      roomId: room.roomId,
+      name: room.name,
+      lastMessageText: lastMessageText ?? room.lastMessageText,
+      lastMessageTime: lastMessageTime ?? room.lastMessageTime,
+      unreadCount: unreadCount ?? room.unreadCount,
+      isAiCoach: room.isAiCoach,
+      roomType: room.roomType,
+      avatarUrl: room.avatarUrl,
+      userHandle: room.userHandle,
+      otherUserId: room.otherUserId,
+    );
+  }
+
   List<ChatThread> _buildThreadsFromLocal(String userId) {
     // Ensure AI Coach is seeded if missing
     if (!_localDb.chatRoomsBox.containsKey('ai_coach')) {
@@ -222,7 +259,11 @@ class SupabaseChatRepository implements ChatRepository {
             (e) => e.toString().split('.').last == m.type,
             orElse: () => MessageType.text,
           ),
-          status: m.isPending ? MessageStatus.pending : MessageStatus.read,
+          status: m.isPending
+              ? MessageStatus.pending
+              : ((meta['isRead'] == true)
+                  ? MessageStatus.read
+                  : MessageStatus.sent),
           mediaUrl: m.mediaUrl,
           fileName: m.fileName,
           fileSize: m.fileSize,
@@ -241,15 +282,18 @@ class SupabaseChatRepository implements ChatRepository {
       final isMarkedUnread = unreadSet.contains(localRoom.roomId);
 
       String displayName = localRoom.name;
-      String? avatarUrl;
-      final cachedProfile = _localDb.getCachedProfile(localRoom.roomId);
+      String? avatarUrl = localRoom.avatarUrl;
+      String? userHandle = localRoom.userHandle;
+      final profileLookupKey = localRoom.otherUserId ?? localRoom.roomId;
+      final cachedProfile = _localDb.getCachedProfile(profileLookupKey);
       if (cachedProfile != null) {
         if (cachedProfile.name.isNotEmpty) {
           displayName = cachedProfile.name;
         } else if (cachedProfile.username != null && cachedProfile.username!.isNotEmpty) {
           displayName = cachedProfile.username!;
         }
-        avatarUrl = cachedProfile.avatarUrl;
+        avatarUrl ??= cachedProfile.avatarUrl;
+        userHandle ??= cachedProfile.username;
       }
 
       final isGroup = localRoom.roomType == 'group' ||
@@ -261,13 +305,22 @@ class SupabaseChatRepository implements ChatRepository {
           localRoom.roomId.startsWith('chn_') ||
           localRoom.roomId.startsWith('channel_');
       final pinnedMsg = messages.where((m) => m.isPinned).lastOrNull;
+      final latestMsg = messages.isNotEmpty ? messages.last : null;
+      final effectiveSubtitle = (latestMsg != null && latestMsg.text.isNotEmpty)
+          ? latestMsg.text
+          : localRoom.lastMessageText;
+      final effectiveTime = (latestMsg != null && latestMsg.sentAt != null)
+          ? _formatThreadListTime(latestMsg.sentAt!.toIso8601String())
+          : (latestMsg != null && latestMsg.time.isNotEmpty)
+              ? latestMsg.time
+              : _formatThreadListTime(localRoom.lastMessageTime);
 
       threads.add(
         ChatThread(
           id: localRoom.roomId,
           title: displayName,
-          subtitle: localRoom.lastMessageText,
-          time: localRoom.lastMessageTime,
+          subtitle: effectiveSubtitle,
+          time: effectiveTime,
           unread: isMarkedUnread ? (localRoom.unreadCount > 0 ? localRoom.unreadCount : 1) : localRoom.unreadCount,
           isAiCoach: localRoom.isAiCoach,
           aiSuggestions: localRoom.isAiCoach ? List.unmodifiable(_cortexSuggestions) : const [],
@@ -275,6 +328,7 @@ class SupabaseChatRepository implements ChatRepository {
           isMuted: isMuted,
           isGroup: isGroup,
           isChannel: isChannel,
+          userHandle: userHandle,
           avatarUrl: avatarUrl,
           pinnedMessageText: pinnedMsg?.text,
           messages: messages,
@@ -320,6 +374,9 @@ class SupabaseChatRepository implements ChatRepository {
             .single();
 
         String resolvedRoomName = roomData['name'] ?? 'Chat';
+        String? resolvedAvatarUrl = roomData['avatar_url'] as String?;
+        String? resolvedUserHandle = roomData['handle'] as String?;
+        String? otherUserId;
         final isGroup = roomData['isGroup'] == true;
         if (!isGroup) {
           try {
@@ -331,7 +388,7 @@ class SupabaseChatRepository implements ChatRepository {
                 .maybeSingle();
 
             if (otherPart != null && otherPart['userId'] != null) {
-              final otherUserId = otherPart['userId'] as String;
+              otherUserId = otherPart['userId'] as String;
               final otherProfile = await _supabase
                   .from('profiles')
                   .select('name, username, avatar_url')
@@ -341,10 +398,17 @@ class SupabaseChatRepository implements ChatRepository {
               if (otherProfile != null) {
                 final String? pName = otherProfile['name'] as String?;
                 final String? pUsername = otherProfile['username'] as String?;
+                final String? pAvatar = otherProfile['avatar_url'] as String?;
                 if (pName != null && pName.trim().isNotEmpty) {
                   resolvedRoomName = pName.trim();
                 } else if (pUsername != null && pUsername.trim().isNotEmpty) {
                   resolvedRoomName = pUsername.trim();
+                }
+                if (pUsername != null && pUsername.trim().isNotEmpty) {
+                  resolvedUserHandle = pUsername.trim();
+                }
+                if (pAvatar != null && pAvatar.trim().isNotEmpty) {
+                  resolvedAvatarUrl = pAvatar.trim();
                 }
               }
             }
@@ -361,6 +425,9 @@ class SupabaseChatRepository implements ChatRepository {
           unreadCount: 0,
           isAiCoach: false,
           roomType: resolvedRoomType,
+          avatarUrl: resolvedAvatarUrl,
+          userHandle: resolvedUserHandle,
+          otherUserId: otherUserId,
         );
         await _localDb.chatRoomsBox.put(roomId, localRoom);
 
@@ -1061,14 +1128,7 @@ class SupabaseChatRepository implements ChatRepository {
     if (existingRoom != null && existingRoom.unreadCount > 0) {
       await _localDb.chatRoomsBox.put(
         threadId,
-        LocalChatRoom(
-          roomId: existingRoom.roomId,
-          name: existingRoom.name,
-          lastMessageText: existingRoom.lastMessageText,
-          lastMessageTime: existingRoom.lastMessageTime,
-          unreadCount: 0,
-          isAiCoach: existingRoom.isAiCoach,
-        ),
+        _copyRoomWith(existingRoom, unreadCount: 0),
       );
     }
     final userId = _supabase.auth.currentUser?.id ?? 'me';
@@ -1148,13 +1208,11 @@ class SupabaseChatRepository implements ChatRepository {
     if (existingRoom != null) {
       await _localDb.chatRoomsBox.put(
         threadId,
-        LocalChatRoom(
-          roomId: existingRoom.roomId,
-          name: existingRoom.name,
+        _copyRoomWith(
+          existingRoom,
           lastMessageText: '',
           lastMessageTime: '',
           unreadCount: 0,
-          isAiCoach: existingRoom.isAiCoach,
         ),
       );
     }
@@ -1187,14 +1245,7 @@ class SupabaseChatRepository implements ChatRepository {
     if (existingRoom != null) {
       await _localDb.chatRoomsBox.put(
         threadId,
-        LocalChatRoom(
-          roomId: existingRoom.roomId,
-          name: existingRoom.name,
-          lastMessageText: newText,
-          lastMessageTime: existingRoom.lastMessageTime,
-          unreadCount: existingRoom.unreadCount,
-          isAiCoach: existingRoom.isAiCoach,
-        ),
+        _copyRoomWith(existingRoom, lastMessageText: newText),
       );
     }
     final userId = _supabase.auth.currentUser?.id ?? 'me';
@@ -1268,6 +1319,7 @@ class SupabaseChatRepository implements ChatRepository {
     required String messageId,
     required String emoji,
   }) async {
+    final currentUserId = _supabase.auth.currentUser?.id ?? 'me';
     await _updateMessageMetadata(messageId, (meta) {
       final list = List<Map<String, dynamic>>.from(
         (meta['reactions'] as List<dynamic>? ?? [])
@@ -1275,18 +1327,44 @@ class SupabaseChatRepository implements ChatRepository {
       );
       final idx = list.indexWhere((r) => r['emoji'] == emoji);
       if (idx == -1) {
-        list.add({'emoji': emoji, 'count': 1, 'isReactedByMe': true});
+        list.add({
+          'emoji': emoji,
+          'userIds': [currentUserId],
+          'count': 1,
+          'isReactedByMe': true,
+        });
       } else {
-        final reacted = list[idx]['isReactedByMe'] == true;
-        final count = (list[idx]['count'] as num?)?.toInt() ?? 1;
+        final userIds = List<String>.from(
+          (list[idx]['userIds'] as List<dynamic>? ?? const [])
+              .map((e) => e.toString()),
+        );
+        final reacted = userIds.contains(currentUserId) ||
+            list[idx]['isReactedByMe'] == true;
         if (reacted) {
-          if (count <= 1) {
+          userIds.remove(currentUserId);
+          final nextCount =
+              userIds.isNotEmpty ? userIds.length : ((list[idx]['count'] as num?)?.toInt() ?? 1) - 1;
+          if (nextCount <= 0) {
             list.removeAt(idx);
           } else {
-            list[idx] = {'emoji': emoji, 'count': count - 1, 'isReactedByMe': false};
+            list[idx] = {
+              'emoji': emoji,
+              'userIds': userIds,
+              'count': nextCount,
+              'isReactedByMe': false,
+            };
           }
         } else {
-          list[idx] = {'emoji': emoji, 'count': count + 1, 'isReactedByMe': true};
+          if (!userIds.contains(currentUserId)) userIds.add(currentUserId);
+          final nextCount = userIds.length > ((list[idx]['count'] as num?)?.toInt() ?? 0)
+              ? userIds.length
+              : ((list[idx]['count'] as num?)?.toInt() ?? 0) + 1;
+          list[idx] = {
+            'emoji': emoji,
+            'userIds': userIds,
+            'count': nextCount,
+            'isReactedByMe': true,
+          };
         }
       }
       return {...meta, 'reactions': list};

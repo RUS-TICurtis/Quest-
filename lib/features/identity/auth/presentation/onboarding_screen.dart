@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/shared/widgets/quest_button.dart';
@@ -33,25 +34,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     {
       'id': 'creator',
       'label': 'Creator',
-      'icon': Icons.brush_outlined,
+      'icon': LucideIcons.brush,
       'desc': 'You build, design, and bring ideas to life.',
     },
     {
       'id': 'organizer',
       'label': 'Organizer',
-      'icon': Icons.calendar_today_outlined,
+      'icon': LucideIcons.calendar,
       'desc': 'You bring people together and host events.',
     },
     {
       'id': 'connector',
       'label': 'Connector',
-      'icon': Icons.link_outlined,
+      'icon': LucideIcons.link,
       'desc': 'You thrive on networking and linking people.',
     },
     {
       'id': 'explorer',
       'label': 'Explorer',
-      'icon': Icons.explore_outlined,
+      'icon': LucideIcons.compass,
       'desc': 'You seek new communities and experiences.',
     },
   ];
@@ -336,7 +337,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                       if (isSelected)
                         Icon(
-                          Icons.check_circle,
+                          LucideIcons.circleCheck,
                           color: context.colors.questBlue,
                           size: 22,
                         ),
@@ -396,7 +397,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             ],
           ),
           child: Icon(
-            Icons.auto_awesome,
+            LucideIcons.sparkles,
             color: context.colors.questBlue,
             size: 42,
           ),
@@ -445,7 +446,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         QuestButton(
           label: _isSaving ? 'Forging...' : 'Enter Dashboard',
           isFullWidth: true,
-          icon: _isSaving ? null : Icons.arrow_forward,
+          icon: _isSaving ? null : LucideIcons.arrowRight,
           onPressed: _isSaving ? null : () async {
             HapticFeedback.lightImpact();
             setState(() => _isSaving = true);

@@ -1,6 +1,6 @@
 # Desktop (Windows) Build Architecture & Packaging Guide
 
-_Last Modified: 2026-11-13_
+_Last Modified: 2026-12-03_
 
 This document specifies the Windows desktop configuration, build script, and packaging pipeline for Quest, aligned with the `Genesis_Player-flutter` reference architecture.
 
@@ -12,8 +12,6 @@ Quest supports native Windows compilation (`windows/`) alongside Android and iOS
 
 ### Platform Adaptations
 Mobile-only hardware features and services are conditionally guarded to ensure safe desktop runtime:
-- **Contacts (`DeviceContactsService`)**: Guarded on non-mobile platforms; returns empty list without attempting device contact access.
-- **SMS (`SmsService`)**: Guarded with `defaultTargetPlatform != TargetPlatform.android`; returns false for capabilities and permissions.
 - **Local Notifications (`AppNotificationService`)**: Bypasses Android/Darwin notification channel initialization on Windows.
 - **Authentication (`AuthRepository`)**: Uses browser-based OAuth (`_client.auth.signInWithOAuth(OAuthProvider.google)`) on Windows and desktop rather than native Android/iOS Google Sign-In SDK.
 

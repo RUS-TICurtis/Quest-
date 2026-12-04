@@ -146,8 +146,11 @@ class LocalDatabaseService {
 
   /// Writes a batch of stories to the cache.
   Future<void> cacheStories(List<CachedStory> stories) async {
+    await pruneExpiredStories();
     for (final s in stories) {
-      await storyBox.put(s.storyId, s);
+      if (!s.isExpired) {
+        await storyBox.put(s.storyId, s);
+      }
     }
   }
 

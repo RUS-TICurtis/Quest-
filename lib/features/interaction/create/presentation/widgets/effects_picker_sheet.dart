@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -17,11 +18,11 @@ class EffectsPickerSheet {
       ),
       builder: (ctx) {
         final filters = [
-          {'name': 'Normal', 'icon': Icons.block},
-          {'name': 'Vibrant', 'icon': Icons.wb_sunny_outlined},
-          {'name': 'Cinematic', 'icon': Icons.movie_outlined},
-          {'name': 'Vintage', 'icon': Icons.camera_roll_outlined},
-          {'name': 'Cyberpunk', 'icon': Icons.electric_bolt_outlined},
+          {'name': 'Normal', 'icon': LucideIcons.ban},
+          {'name': 'Vibrant', 'icon': LucideIcons.sun},
+          {'name': 'Cinematic', 'icon': LucideIcons.film},
+          {'name': 'Vintage', 'icon': LucideIcons.images},
+          {'name': 'Cyberpunk', 'icon': LucideIcons.zap},
         ];
         return SafeArea(
           child: Padding(

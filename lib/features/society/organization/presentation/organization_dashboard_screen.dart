@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -42,7 +43,7 @@ class OrganizationDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: Text('Host & Organization Portal'),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back),
+          icon: Icon(LucideIcons.arrowLeft),
           onPressed: () {
             HapticFeedback.lightImpact();
             if (context.canPop()) {
@@ -152,7 +153,7 @@ class OrganizationDashboardScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: _actionCard(
-                  icon: Icons.event,
+                  icon: LucideIcons.calendar,
                   title: 'Host Event',
                   color: AppColors.emerald,
                   onTap: () {
@@ -164,7 +165,7 @@ class OrganizationDashboardScreen extends ConsumerWidget {
               SizedBox(width: 12),
               Expanded(
                 child: _actionCard(
-                  icon: Icons.campaign,
+                  icon: LucideIcons.megaphone,
                   title: 'Announcement',
                   color: AppColors.crimson,
                   onTap: () {
@@ -224,7 +225,7 @@ class OrganizationDashboardScreen extends ConsumerWidget {
               color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(Icons.groups, color: color),
+            child: Icon(LucideIcons.users, color: color),
           ),
           SizedBox(width: 16),
           Expanded(
@@ -264,7 +265,7 @@ class OrganizationDashboardScreen extends ConsumerWidget {
               ),
             )
           else
-            Icon(Icons.chevron_right, color: AppColors.textMuted),
+            Icon(LucideIcons.chevronRight, color: AppColors.textMuted),
         ],
       ),
     );

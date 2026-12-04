@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -247,7 +248,7 @@ class InAppShareSheet extends ConsumerWidget {
               children: [
                 _buildOption(
                   context,
-                  icon: Icons.link_rounded,
+                  icon: LucideIcons.link,
                   label: 'Copy Link',
                   onTap: () async {
                     Navigator.pop(context);
@@ -267,7 +268,7 @@ class InAppShareSheet extends ConsumerWidget {
                 ),
                 _buildOption(
                   context,
-                  icon: Icons.chat_bubble_outline_rounded,
+                  icon: LucideIcons.messageCircle,
                   label: 'All Chats',
                   onTap: () {
                     Navigator.pop(context);
@@ -278,7 +279,7 @@ class InAppShareSheet extends ConsumerWidget {
                 ),
                 _buildOption(
                   context,
-                  icon: Icons.groups_outlined,
+                  icon: LucideIcons.users,
                   label: 'Guild Post',
                   onTap: () {
                     Navigator.pop(context);

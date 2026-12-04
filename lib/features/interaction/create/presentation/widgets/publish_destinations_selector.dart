@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -28,7 +29,7 @@ class PublishDestinationsSelector extends StatelessWidget {
       children: [
         _buildPill(
           context: context,
-          icon: Icons.history_toggle_off,
+          icon: LucideIcons.history,
           label: 'Story',
           subtitle: '24 hours',
           isSelected: shareToStory,
@@ -37,7 +38,7 @@ class PublishDestinationsSelector extends StatelessWidget {
         const SizedBox(width: 8),
         _buildPill(
           context: context,
-          icon: Icons.dynamic_feed,
+          icon: LucideIcons.layers,
           label: 'Feed',
           subtitle: 'Permanent',
           isSelected: shareToFeed,
@@ -46,7 +47,7 @@ class PublishDestinationsSelector extends StatelessWidget {
         const SizedBox(width: 8),
         _buildPill(
           context: context,
-          icon: Icons.groups_outlined,
+          icon: LucideIcons.users,
           label: 'Guild',
           subtitle: communityName ?? 'Select',
           isSelected: shareToCommunities,
@@ -100,7 +101,7 @@ class PublishDestinationsSelector extends StatelessWidget {
                   ),
                   if (isSelected)
                     Icon(
-                      Icons.check_circle,
+                      LucideIcons.circleCheck,
                       size: 16,
                       color: context.colors.questBlue,
                     ),

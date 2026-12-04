@@ -8,6 +8,9 @@ class LocalChatRoom extends HiveObject {
   int unreadCount;
   bool isAiCoach;
   String roomType; // 'dm', 'group', 'channel', 'community', 'event'
+  String? avatarUrl;
+  String? userHandle;
+  String? otherUserId;
 
   LocalChatRoom({
     required this.roomId,
@@ -17,6 +20,9 @@ class LocalChatRoom extends HiveObject {
     required this.unreadCount,
     required this.isAiCoach,
     this.roomType = 'dm',
+    this.avatarUrl,
+    this.userHandle,
+    this.otherUserId,
   });
 }
 
@@ -33,6 +39,15 @@ class LocalChatRoomAdapter extends TypeAdapter<LocalChatRoom> {
     final unreadCount = reader.readInt();
     final isAiCoach = reader.readBool();
     final roomType = reader.availableBytes > 0 ? reader.readString() : 'dm';
+    final avatarUrl = reader.availableBytes > 0
+        ? (reader.readBool() ? reader.readString() : null)
+        : null;
+    final userHandle = reader.availableBytes > 0
+        ? (reader.readBool() ? reader.readString() : null)
+        : null;
+    final otherUserId = reader.availableBytes > 0
+        ? (reader.readBool() ? reader.readString() : null)
+        : null;
     return LocalChatRoom(
       roomId: roomId,
       name: name,
@@ -41,6 +56,9 @@ class LocalChatRoomAdapter extends TypeAdapter<LocalChatRoom> {
       unreadCount: unreadCount,
       isAiCoach: isAiCoach,
       roomType: roomType,
+      avatarUrl: avatarUrl,
+      userHandle: userHandle,
+      otherUserId: otherUserId,
     );
   }
 
@@ -53,5 +71,11 @@ class LocalChatRoomAdapter extends TypeAdapter<LocalChatRoom> {
     writer.writeInt(obj.unreadCount);
     writer.writeBool(obj.isAiCoach);
     writer.writeString(obj.roomType);
+    writer.writeBool(obj.avatarUrl != null);
+    if (obj.avatarUrl != null) writer.writeString(obj.avatarUrl!);
+    writer.writeBool(obj.userHandle != null);
+    if (obj.userHandle != null) writer.writeString(obj.userHandle!);
+    writer.writeBool(obj.otherUserId != null);
+    if (obj.otherUserId != null) writer.writeString(obj.otherUserId!);
   }
 }

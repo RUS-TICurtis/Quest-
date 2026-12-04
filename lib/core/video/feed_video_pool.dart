@@ -166,6 +166,17 @@ class FeedVideoPool extends Notifier<int> {
     }
   }
 
+  /// Disposes all preloaded controllers except [_currentIndex] to reclaim memory.
+  void trimToCurrent() {
+    final keysToRemove = _entries.keys
+        .where((k) => k != _currentIndex)
+        .toList();
+    for (final key in keysToRemove) {
+      final entry = _entries.remove(key);
+      entry?.controller.dispose();
+    }
+  }
+
   VideoPlayerController? getController(int index) {
     return _entries[index]?.controller;
   }
@@ -183,10 +194,12 @@ final feedVideoPoolProvider = NotifierProvider<FeedVideoPool, int>(() {
   return FeedVideoPool();
 });
 
-final eventsVideoPoolProvider = NotifierProvider<FeedVideoPool, int>(() {
+final eventsVideoPoolProvider =
+    NotifierProvider.autoDispose<FeedVideoPool, int>(() {
   return FeedVideoPool();
 });
 
-final storiesVideoPoolProvider = NotifierProvider<FeedVideoPool, int>(() {
+final storiesVideoPoolProvider =
+    NotifierProvider.autoDispose<FeedVideoPool, int>(() {
   return FeedVideoPool();
 });

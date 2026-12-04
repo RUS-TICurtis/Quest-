@@ -32,7 +32,7 @@ subprojects {
             }
         }
 
-        // Align Java & Kotlin compilation targets across all plugins/subprojects (e.g. telephony)
+        // Align Java & Kotlin compilation targets across all plugins/subprojects
         tasks.withType(JavaCompile::class.java).configureEach {
             sourceCompatibility = JavaVersion.VERSION_17.toString()
             targetCompatibility = JavaVersion.VERSION_17.toString()

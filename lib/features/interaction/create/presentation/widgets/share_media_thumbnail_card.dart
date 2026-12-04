@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -50,7 +51,7 @@ class ShareMediaThumbnailCard extends StatelessWidget {
                       errorBuilder: (_, _, _) => Container(
                         color: colors.card,
                         child: Icon(
-                          isVideo ? Icons.videocam_rounded : Icons.image_rounded,
+                          isVideo ? LucideIcons.video : LucideIcons.image,
                           color: colors.textMuted,
                         ),
                       ),
@@ -75,7 +76,7 @@ class ShareMediaThumbnailCard extends StatelessWidget {
                   else
                     Container(
                       color: colors.card,
-                      child: Icon(Icons.movie_creation_rounded, color: colors.questBlue),
+                      child: Icon(LucideIcons.clapperboard, color: colors.questBlue),
                     ),
 
                   // Media Type Badge
@@ -90,8 +91,8 @@ class ShareMediaThumbnailCard extends StatelessWidget {
                       ),
                       child: Icon(
                         isVideo
-                            ? Icons.play_arrow_rounded
-                            : (isImage ? Icons.camera_alt_rounded : Icons.text_fields_rounded),
+                            ? LucideIcons.play
+                            : (isImage ? LucideIcons.camera : LucideIcons.type),
                         color: Colors.white,
                         size: 14,
                       ),
@@ -161,7 +162,7 @@ class ShareMediaThumbnailCard extends StatelessWidget {
           // Edit / Adjust Button
           if (!payload.isText)
             IconButton(
-              icon: Icon(Icons.edit_rounded, color: colors.questBlue, size: 20),
+              icon: Icon(LucideIcons.pencil, color: colors.questBlue, size: 20),
               tooltip: 'Edit Media',
               onPressed: () {
                 HapticFeedback.lightImpact();

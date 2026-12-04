@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -53,7 +54,7 @@ class ExploreScreen extends ConsumerWidget {
 
             actions: [
               IconButton(
-                icon: Icon(Icons.search, color: context.colors.textPrimary),
+                icon: Icon(LucideIcons.search, color: context.colors.textPrimary),
                 onPressed: () => context.push('/explore/search'),
               ),
             ],
@@ -76,10 +77,10 @@ class ExploreScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Row(
                     children: [
-                      _buildQuickAction(context, 'Leaderboard', Icons.leaderboard, '/leaderboard'),
-                      _buildQuickAction(context, 'Radar', Icons.radar, '/radar'),
-                      _buildQuickAction(context, 'Stage', Icons.mic, '/stage/stage_1'),
-                      _buildQuickAction(context, 'Organization', Icons.business, '/organization'),
+                      _buildQuickAction(context, 'Leaderboard', LucideIcons.barChart3, '/leaderboard'),
+                      _buildQuickAction(context, 'Radar', LucideIcons.radar, '/radar'),
+                      _buildQuickAction(context, 'Stage', LucideIcons.mic, '/stage/stage_1'),
+                      _buildQuickAction(context, 'Organization', LucideIcons.building2, '/organization'),
                     ],
                   ),
                 ),

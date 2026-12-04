@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +37,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 children: [
                   IconButton(
                     icon: Icon(
-                      Icons.arrow_back,
+                      LucideIcons.arrowLeft,
                       color: context.colors.textPrimary,
                     ),
                     onPressed: () {
@@ -86,7 +87,7 @@ class LeaderboardScreen extends ConsumerWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.timer, color: context.colors.gold, size: 14),
+                        Icon(LucideIcons.timer, color: context.colors.gold, size: 14),
                         SizedBox(width: 4),
                         Text(
                           '4d left',
@@ -353,7 +354,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 Positioned(
                   top: -8,
                   child: Icon(
-                    Icons.workspace_premium,
+                    LucideIcons.award,
                     color: context.colors.gold,
                     size: 24,
                   ),
@@ -530,7 +531,7 @@ class LeaderboardScreen extends ConsumerWidget {
                       ),
                       SizedBox(width: 8),
                       Icon(
-                        Icons.local_fire_department,
+                        LucideIcons.flame,
                         size: 12,
                         color: context.colors.gold,
                       ),

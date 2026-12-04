@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -46,7 +47,7 @@ class AiSuggestionsBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(
-                    Icons.auto_awesome,
+                    LucideIcons.sparkles,
                     color: primaryColor,
                     size: 14,
                   ),
@@ -124,7 +125,7 @@ class ReplyPreviewBanner extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, color: colors.textMuted, size: 18),
+            icon: Icon(LucideIcons.x, color: colors.textMuted, size: 18),
             onPressed: onCancel,
           ),
         ],
@@ -188,7 +189,7 @@ class EditPreviewBanner extends StatelessWidget {
             ),
           ),
           IconButton(
-            icon: Icon(Icons.close, color: colors.textMuted, size: 18),
+            icon: Icon(LucideIcons.x, color: colors.textMuted, size: 18),
             onPressed: onCancel,
           ),
         ],

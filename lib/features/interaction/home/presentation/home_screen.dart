@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:quest/features/society/events/data/events_provider.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 import 'widgets/level_up_dialog.dart';
+import 'widgets/home_feed_preview_strip.dart';
+import 'widgets/home_ai_coach_card.dart';
 
 import 'package:quest/core/theme/app_colors_extension.dart';
 
@@ -51,7 +54,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           HapticFeedback.lightImpact();
           _showQuickActionSheet(context);
         },
-        child: Icon(Icons.add, color: context.colors.textPrimary),
+        child: Icon(LucideIcons.plus, color: context.colors.textPrimary),
       ),
       body: CustomScrollView(
         slivers: [
@@ -61,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             elevation: 0,
             actions: [
               IconButton(
-                icon: const Icon(Icons.notifications_none, color: Colors.white),
+                icon: const Icon(LucideIcons.bell, color: Colors.white),
                 onPressed: () {
                   HapticFeedback.lightImpact();
                   context.push('/notifications');
@@ -134,230 +137,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Experience Video Feed Banner
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        context.push('/feed');
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              context.colors.questBlue.withValues(alpha: 0.15),
-                              context.colors.skyBlue.withValues(alpha: 0.08),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: context.colors.questBlue.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 48,
-                              decoration: BoxDecoration(
-                                color: context.colors.questBlue,
-                                borderRadius: BorderRadius.circular(12),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: context.colors.questBlue.withValues(alpha: 0.3),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                              child: const Icon(
-                                Icons.play_arrow_rounded,
-                                color: Colors.white,
-                                size: 30,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'EXPERIENCE FEED',
-                                        style: TextStyle(
-                                          color: context.colors.questBlue,
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 11,
-                                          letterSpacing: 0.8,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 6,
-                                          vertical: 1,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: context.colors.questBlue.withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          'WATCH',
-                                          style: TextStyle(
-                                            color: context.colors.questBlue,
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 9,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Community Video Stream',
-                                    style: TextStyle(
-                                      color: context.colors.textPrimary,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Watch full-screen vlogs, updates & stories',
-                                    style: TextStyle(
-                                      color: context.colors.textSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Icon(
-                              Icons.arrow_forward_ios_rounded,
-                              color: context.colors.textMuted,
-                              size: 14,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                  // Instagram-style Experience Video Feed Strip
+                  const HomeFeedPreviewStrip(),
                   const SizedBox(height: 20),
 
-                  // AI Coach Card
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 20),
-                    child: Container(
-                      padding: EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            context.colors.skyBlue.withValues(alpha: 0.12),
-                            context.colors.auroraPurple.withValues(alpha: 0.08),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: context.colors.skyBlue.withValues(alpha: 0.3),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.lightbulb_outline,
-                                    color: context.colors.skyBlue,
-                                    size: 16,
-                                  ),
-                                  SizedBox(width: 8),
-                                  Text(
-                                    'AI COACH SUGGESTION',
-                                    style: TextStyle(
-                                      color: context.colors.skyBlue,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 11,
-                                      letterSpacing: 0.8,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.lightImpact();
-                                  context.push('/connect/ai_coach');
-                                },
-                                child: Text(
-                                  'Ask Guide →',
-                                  style: TextStyle(
-                                    color: context.colors.skyBlue,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 10),
-                          Text(
-                            'Not sure where to start?',
-                            style: TextStyle(
-                              color: context.colors.textPrimary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 16,
-                            ),
-                          ),
-                          SizedBox(height: 6),
-                          Text(
-                            'Ask the Quest Guide what to do next.',
-                            style: TextStyle(
-                              color: context.colors.textSecondary,
-                              fontSize: 13,
-                              height: 1.4,
-                            ),
-                          ),
-                          SizedBox(height: 14),
-                          ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: context.colors.skyBlue,
-                              foregroundColor: context.colors.background,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                            ),
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              context.push('/connect/ai_coach');
-                            },
-                            child: Text(
-                              'Open Guide',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 32),
+                  // Dynamic AI Coach Card
+                  HomeAiCoachCard(userState: userState),
+                  const SizedBox(height: 32),
 
                   // Daily Quests (Horizontal Carousel)
                   Padding(
@@ -446,7 +232,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: Column(
                           children: [
                             Icon(
-                              Icons.event_busy,
+                              LucideIcons.calendarX,
                               color: context.colors.textMuted,
                               size: 40,
                             ),
@@ -517,7 +303,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             content: Row(
               children: [
                 Icon(
-                  quest.isDone ? Icons.undo : Icons.celebration,
+                  quest.isDone ? LucideIcons.undo2 : LucideIcons.partyPopper,
                   color: quest.isDone
                       ? context.colors.textMuted
                       : context.colors.gold,
@@ -560,8 +346,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               children: [
                 Icon(
                   quest.isDone
-                      ? Icons.check_circle
-                      : Icons.radio_button_unchecked,
+                      ? LucideIcons.circleCheck
+                      : LucideIcons.circle,
                   color: quest.isDone
                       ? context.colors.emerald
                       : context.colors.border,
@@ -706,7 +492,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: context.colors.questBlue.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.play_circle_outline, color: context.colors.questBlue),
+                  child: Icon(LucideIcons.circlePlay, color: context.colors.questBlue),
                 ),
                 title: Text(
                   'Watch Video Feed',
@@ -732,7 +518,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: context.colors.emerald.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.radar, color: context.colors.emerald),
+                  child: Icon(LucideIcons.radar, color: context.colors.emerald),
                 ),
                 title: Text(
                   'Participation Radar & Check-In',
@@ -758,7 +544,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: context.colors.crimson.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.mic, color: context.colors.crimson),
+                  child: Icon(LucideIcons.mic, color: context.colors.crimson),
                 ),
                 title: Text(
                   'Join Live Stage Room',
@@ -784,7 +570,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: context.colors.gold.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.leaderboard, color: context.colors.gold),
+                  child: Icon(LucideIcons.barChart3, color: context.colors.gold),
                 ),
                 title: Text(
                   'Guild & Archetype Leaderboards',
@@ -810,7 +596,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     color: context.colors.questBlue.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(Icons.event, color: context.colors.questBlue),
+                  child: Icon(LucideIcons.calendar, color: context.colors.questBlue),
                 ),
                 title: Text(
                   'Host an Event',
@@ -837,7 +623,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    Icons.lightbulb_outline,
+                    LucideIcons.lightbulb,
                     color: context.colors.skyBlue,
                   ),
                 ),

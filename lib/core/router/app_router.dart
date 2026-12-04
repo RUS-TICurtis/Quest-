@@ -174,7 +174,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/feed',
             name: 'feed',
-            builder: (context, state) => FeedScreen(),
+            builder: (context, state) {
+              final idx =
+                  int.tryParse(state.uri.queryParameters['index'] ?? '') ?? 0;
+              return FeedScreen(initialIndex: idx);
+            },
           ),
           GoRoute(
             path: '/explore',

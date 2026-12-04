@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -57,7 +58,7 @@ class SearchEventCard extends StatelessWidget {
                     errorWidget: (context, url, error) => Container(
                       color: context.colors.surface,
                       child: Icon(
-                        Icons.event,
+                        LucideIcons.calendar,
                         color: context.colors.textMuted,
                         size: 36,
                       ),
@@ -93,7 +94,7 @@ class SearchEventCard extends StatelessWidget {
                         ),
                         const Spacer(),
                         Icon(
-                          Icons.calendar_today,
+                          LucideIcons.calendar,
                           size: 12,
                           color: context.colors.amber,
                         ),
@@ -121,7 +122,7 @@ class SearchEventCard extends StatelessWidget {
                     Row(
                       children: [
                         Icon(
-                          Icons.location_on,
+                          LucideIcons.mapPin,
                           size: 13,
                           color: context.colors.textMuted,
                         ),

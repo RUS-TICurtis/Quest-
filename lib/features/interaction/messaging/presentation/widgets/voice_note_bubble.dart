@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -120,7 +121,7 @@ class _VoiceNoteBubbleState extends State<VoiceNoteBubble>
                     : context.colors.questBlue.withValues(alpha: 0.15),
               ),
               child: Icon(
-                _isPlaying ? Icons.pause : Icons.play_arrow,
+                _isPlaying ? LucideIcons.pause : LucideIcons.play,
                 color: activeColor,
                 size: 22,
               ),
