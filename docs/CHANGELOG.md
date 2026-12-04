@@ -2,6 +2,62 @@
 
 _Last Modified: 2026-12-04_
 
+## 2026-12-04 — Chat List FAB Containment, Desktop Permission Dialogs & Desktop Video Streaming
+- Moved the AI Coach and New Message FABs from [`ConnectScreen`](lib/features/interaction/connect/presentation/connect_screen.dart) into [`MessagesScreen`](lib/features/interaction/messaging/presentation/messages_screen.dart)'s list pane as compact `FloatingActionButton.small` buttons so they never spill onto the desktop chat pane.
+- Added [`DesktopPermissionHelper`](lib/core/services/desktop_permission_helper.dart) to present clear desktop permission dialogs with direct links to Windows/macOS Privacy Settings and file-picker fallbacks, wired into [`CreateScreen`](lib/features/interaction/create/presentation/create_screen.dart), [`AvatarPreviewScreen`](lib/features/identity/profile/presentation/widgets/avatar_preview_screen.dart), and [`EditProfileScreen`](lib/features/identity/profile/presentation/edit_profile_screen.dart).
+- Added `video_player_media_kit` (`media_kit_libs_windows_video`, `media_kit_libs_linux`) and initialized `VideoPlayerMediaKit.ensureInitialized(windows: true, linux: true, macOS: true)` in [`main.dart`](lib/main.dart) so feed and story HLS/MP4 videos stream natively on desktop.
+
+## 2026-12-04 — Offline-First Instant Avatar Updates & Background Sync
+- Added web-safe local file image support ([`local_image_helper.dart`](lib/core/widgets/local_image_helper.dart)) to [`AppAvatar`](lib/core/widgets/app_avatar.dart) so local cropped avatars render immediately app-wide even offline.
+- Added `pending_avatar_path` persistence in [`LocalStorageService`](lib/core/storage/local_storage_service.dart) and [`pending_avatar_storage.dart`](lib/features/identity/profile/data/pending_avatar_storage.dart).
+- Added `updateAvatarBytes` and `syncPendingAvatar` (with `Connectivity` auto-retry) in [`UserNotifier`](lib/features/identity/profile/data/user_provider.dart), and wired them in [`AvatarPreviewScreen`](lib/features/identity/profile/presentation/widgets/avatar_preview_screen.dart) and [`EditProfileScreen`](lib/features/identity/profile/presentation/edit_profile_screen.dart).
+
+## 2026-12-04 — Immediate Old Avatar Cache Eviction on Profile Update
+- Added [`AppAvatar.evictAvatarCache`](lib/core/widgets/app_avatar.dart) to clear old avatar URLs from both persistent disk cache (`CachedNetworkImage.evictFromCache`) and Flutter's in-memory `ImageCache`, plus keyed `CachedNetworkImage` on `avatarUrl`.
+- Wired `evictAvatarCache` in [`UserNotifier`](lib/features/identity/profile/data/user_provider.dart) whenever `avatarUrl` changes or is removed, and keyed [`AvatarPreviewScreen`](lib/features/identity/profile/presentation/widgets/avatar_preview_screen.dart) on `user.avatarUrl`.
+
+## 2026-12-04 — Chat Bubble Left/Right Extreme Alignment Fix
+- Wrapped [`BubbleContainer`](lib/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart) in `Align(alignment: isMe ? Alignment.centerRight : Alignment.centerLeft)` so compact `IntrinsicWidth` bubbles anchor to the right extreme for sender messages and left extreme for recipient messages instead of centering in `ListView`.
+
+## 2026-12-04 — Profile Picture Viewer, Centered Source Modal & Full-Image Pinch-Zoom Cropper
+- Added [`AvatarPreviewScreen`](lib/features/identity/profile/presentation/widgets/avatar_preview_screen.dart) for full-screen viewing of the user's own avatar on tap in [`ProfileScreen`](lib/features/identity/profile/presentation/profile_screen.dart), with `@handle` header, pen edit button, and share action.
+- Added [`AvatarSourceModal`](lib/features/identity/profile/presentation/widgets/avatar_source_modal.dart), a centered modal prompting for Camera, Gallery, or Remove photo, wired to both [`AvatarPreviewScreen`](lib/features/identity/profile/presentation/widgets/avatar_preview_screen.dart) and [`EditProfileScreen`](lib/features/identity/profile/presentation/edit_profile_screen.dart).
+- Rebuilt [`AvatarCropperDialog`](lib/features/identity/profile/presentation/widgets/avatar_cropper_dialog.dart) as a full-screen pure-Flutter cropper displaying the entire image with a draggable/resizable square 3x3 grid overlay, 90-degree rotation, and pinch-to-zoom, exporting the exact selected crop region.
+
+## 2026-12-04 — Compact Stories Bar & Story Viewer Meter Sync
+- Added `isCompact` mode to [`StoriesBar`](lib/features/interaction/home/presentation/widgets/stories_bar.dart) (40px height, 34px avatars, no text labels) and updated [`ConnectScreen`](lib/features/interaction/connect/presentation/connect_screen.dart) so collapsed stories minimize to ~1/3 size instead of disappearing, expanding on pull-down.
+- Cached `_storyItemsByGroup` in [`StoryViewerModalV2`](lib/features/interaction/home/presentation/widgets/story_viewer_modal_v2.dart) so `setState` in `onStoryShow` no longer recreates `StoryItem` instances and resets `shown` state.
+- Synchronized [`StoryStreamVideoPlayer`](lib/features/interaction/home/presentation/widgets/story_stream_video_player.dart) and `_StoryLocalVideoPlayer` with `StoryController` (pausing the top progress meter during initialization and buffering, honoring user pause/play, disabling looping, and advancing on completion).
+
+## 2026-12-04 — Google Sign-In Onboarding Fix, Loading State & Full-Image Avatar Cropper
+- Fixed [`app_router.dart`](lib/core/router/app_router.dart) redirect race where `userProvider` in `AsyncLoading` still held stale `UserState.initial()` (`onboardingCompleted: false`), forcing existing Google users into `/onboarding`.
+- Added `_isLoading` spinner & button disable during Google Sign-In/Sign-Up in [`LoginScreen`](lib/features/identity/auth/presentation/login_screen.dart) and [`SignupScreen`](lib/features/identity/auth/presentation/signup_screen.dart).
+- Fixed [`AvatarCropperDialog`](lib/features/identity/profile/presentation/widgets/avatar_cropper_dialog.dart) pre-cropping bug by decoding natural dimensions (`ui.decodeImageFromList`) and rendering with `InteractiveViewer(constrained: false)` so the full original aspect ratio is pannable.
+
+## 2026-12-04 — Desktop Studio Camera Fallback, Telegram Bubble Width, Split-View & Pull-Down Stories
+- Guarded [`CreateScreen`](lib/features/interaction/create/presentation/create_screen.dart) against desktop `availableCameras()` `MissingPluginException` with a clean Desktop Studio prompt.
+- Bounded chat bubble width in [`BubbleContainer`](lib/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart) (`IntrinsicWidth` + `min(width * 0.74, 480)`) so short messages wrap tightly on desktop.
+- Added Telegram-style desktop master-detail split view in [`MessagesScreen`](lib/features/interaction/messaging/presentation/messages_screen.dart) (`>= 860px`) with embedded [`ChatScreen`](lib/features/interaction/messaging/presentation/chat_screen.dart) and [`ChatAppBar`](lib/features/interaction/messaging/presentation/widgets/chat_app_bar.dart).
+- Made `StoriesBar` in [`ConnectScreen`](lib/features/interaction/connect/presentation/connect_screen.dart) collapsed by default on mobile and expandable via pull-down overscroll or tap.
+
+## 2026-12-04 — Bidirectional Tab Transitions & `ai_coach` Outbox Guard
+- Added directional slide + fade tab transitions (`_buildShellTabPage`) in [`app_router.dart`](lib/core/router/app_router.dart) so switching tabs animates left-to-right or right-to-left based on tab order.
+- Excluded local-only `ai_coach` messages from `_syncOutbox` and `getOrCreateRoomForUser` in [`chat_repository.dart`](lib/features/interaction/messaging/data/chat_repository.dart), eliminating the Postgres `22P02` UUID error loop.
+
+## 2026-12-04 — Real-Time Chat Notifications (Mobile & Windows Notification Area)
+- Added [`windows_toast_helper.dart`](lib/core/services/windows_toast_helper.dart) (+ Web stub) using Windows 10/11 WinRT `ToastNotificationManager` for native Action Center / Notification Area popups with zero extra packages.
+- Upgraded [`AppNotificationService`](lib/core/services/app_notification_service.dart) (`showChatMessage`, `cancelChatNotification`, `inAppChatStream`) to dispatch native mobile tray notifications, Windows Action Center toasts, and in-app banners.
+- Wired incoming Realtime `chat_messages` `INSERT` notifications in [`SupabaseChatRepository`](lib/features/interaction/messaging/data/chat_repository.dart) (skipping self, active room, and muted threads) and mounted [`ChatNotificationBanner`](lib/features/interaction/messaging/presentation/widgets/chat_notification_banner.dart) in [`MainShell`](lib/core/shell/main_shell.dart).
+
+## 2026-12-04 — Pure-Flutter Circular Avatar Cropper
+- Added [`AvatarCropperDialog`](lib/features/identity/profile/presentation/widgets/avatar_cropper_dialog.dart) (pan, pinch/slider zoom, 90° rotation, 520×520 PNG export) using pure Flutter with zero extra dependencies.
+- Wired into [`EditProfileScreen._pickImage`](lib/features/identity/profile/presentation/edit_profile_screen.dart) with proper `mounted` guards.
+
+## 2026-12-04 — App-Wide Disk Caching for Profile Pictures & Avatars
+- Upgraded [`AppAvatar`](lib/core/widgets/app_avatar.dart) from uncached `NetworkImage` to `CachedNetworkImage` with persistent disk caching and memory-bounded decoding (`memCacheWidth`/`memCacheHeight`).
+- Added `AppAvatar.cachedImageProvider(url, maxSize: 256)` and replaced all 26 remaining raw `NetworkImage(...)` avatar/image calls across 19 files in `lib/`.
+- Added desktop `Enter`-to-send and `Ctrl + Enter` newline support in [`WhatsAppTextField`](lib/features/interaction/messaging/presentation/whatsapp_text_field.dart).
+
 ## 2026-12-04 — Emoji Picker Migration (`emojis: ^3.3.0`)
 - Replaced `emoji_picker_flutter: ^4.5.4` (and its internal `implementation_imports`) with `emojis: ^3.3.0` (Unicode 18.0) in [`pubspec.yaml`](pubspec.yaml).
 - Rebuilt [`AppEmojiPicker`](lib/features/interaction/messaging/presentation/app_emoji_picker.dart) with category tabs, live keyword search, persisted recents, long-press skin-tone selection, and grapheme-safe backspace.
@@ -71,3 +127,9 @@ _Last Modified: 2026-12-04_
   - Built [`SmsInboxNotifier`](lib/core/sms/sms_provider.dart) and quick-action bottom sheet [`SmsComposeSheet`](lib/core/sms/presentation/sms_compose_sheet.dart).
 - **Quality & Static Verification**:
   - Full codebase `flutter analyze` verified with **0 warnings and 0 errors**.
+
+## 2026-12-04 — Story Viewer, Cortex AI Coach, Notifications & Voice Calls Hardening
+- **`lib/features/interaction/home/presentation/widgets/story_viewer_modal_v2.dart`**: Deferred `setState` and `markAsSeen` inside `StoryView.onStoryShow` to `WidgetsBinding.instance.addPostFrameCallback` to eliminate `setState() or markNeedsBuild() called during build`.
+- **`lib/features/interaction/messaging/data/cortex_ai_service.dart`**: Replaced the single-string `_fallbackResponse` with an intent-aware local coaching engine so Cortex AI Guide responds contextually even when the `cortex-ai` Edge Function is offline or unconfigured.
+- **`lib/core/services/app_notification_service.dart`**: Enabled Windows toast notifications for `showUploadComplete`, `showUploadFailed`, and `showGeneral`, and added `requestPermissions()` for Android/iOS/macOS.
+- **`lib/features/interaction/calls/data/call_provider.dart` & `call_screen.dart`**: Added `onConnectionLost`, `onRejoinChannelSuccess`, and `userOfflineQuit` auto-cleanup in `CallController`, plus `PopScope` and initial timer sync in `CallScreen`.

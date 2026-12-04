@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +41,7 @@ class RadarMemberCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 24,
-                backgroundImage: NetworkImage(member.avatar),
+                backgroundImage: AppAvatar.cachedImageProvider(member.avatar),
               ),
               const SizedBox(width: 12),
               Expanded(

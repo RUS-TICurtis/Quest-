@@ -157,6 +157,21 @@ class CallController extends Notifier<ActiveCallState> {
         },
         onUserOffline: (connection, remoteUid, reason) {
           state = state.copyWith(clearRemoteUid: true, isRemoteVideoEnabled: false);
+          if (reason == UserOfflineReasonType.userOfflineQuit) {
+            unawaited(endCall());
+          }
+        },
+        onConnectionLost: (connection) {
+          state = state.copyWith(
+            isConnected: false,
+            errorMessage: 'Connection lost. Reconnecting...',
+          );
+        },
+        onRejoinChannelSuccess: (connection, elapsed) {
+          state = state.copyWith(
+            isConnected: true,
+            clearError: true,
+          );
         },
         onRemoteVideoStateChanged: (connection, remoteUid, remoteState, reason, elapsed) {
           final active = remoteState == RemoteVideoState.remoteVideoStateStarting ||

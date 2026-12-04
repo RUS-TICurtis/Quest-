@@ -2,7 +2,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 import 'package:quest/features/interaction/messaging/presentation/messages_screen.dart';
@@ -23,6 +22,7 @@ class ConnectScreen extends ConsumerStatefulWidget {
 class _ConnectScreenState extends ConsumerState<ConnectScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
+  bool _storiesExpanded = false;
 
   final List<_ConnectTabItem> _tabs = const [
     _ConnectTabItem(title: 'Chats', icon: LucideIcons.messageCircle),
@@ -86,52 +86,36 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
 
     return Scaffold(
       backgroundColor: context.colors.background,
-      floatingActionButton: _tabController.index == 0
-          ? Column(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                FloatingActionButton(
-                  heroTag: 'ai_coach',
-                  backgroundColor: context.colors.questBlue,
-                  elevation: 4,
-                  child: const Icon(
-                    LucideIcons.sparkles,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    context.push('/connect/ai_coach');
-                  },
-                ),
-                const SizedBox(height: 14),
-                FloatingActionButton(
-                  heroTag: 'new_message',
-                  backgroundColor: context.colors.questBlue,
-                  elevation: 4,
-                  child: const Icon(
-                    LucideIcons.pencil,
-                    color: Colors.white,
-                    size: 24,
-                  ),
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    context.push('/connect/new_message');
-                  },
-                ),
-              ],
-            )
-          : null,
       appBar: AppBar(
         toolbarHeight: 0,
         backgroundColor: context.colors.background,
         elevation: 0,
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            const StoriesBar(),
-            const SizedBox(height: 6),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= 860;
+            final showStories = isDesktop || _storiesExpanded;
+            return Column(
+              children: [
+                GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onVerticalDragEnd: (details) {
+                    if (isDesktop) return;
+                    final v = details.primaryVelocity ?? 0;
+                    if (v > 120 && !_storiesExpanded) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _storiesExpanded = true);
+                    } else if (v < -120 && _storiesExpanded) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _storiesExpanded = false);
+                    }
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: StoriesBar(isCompact: !showStories),
+                  ),
+                ),
             // Segmented Connect Hub Tabs
             Container(
               height: 42,
@@ -205,18 +189,41 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen>
             const SizedBox(height: 8),
             // Hub Content View
             Expanded(
-              child: TabBarView(
-                controller: _tabController,
-                physics: const NeverScrollableScrollPhysics(), // stable inner tabs
-                children: const [
-                  MessagesScreen(),
-                  CommunitiesScreen(),
-                  EventsScreen(),
-                  RadarScreen(),
-                ],
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (isDesktop) return false;
+                  if (notification is OverscrollNotification &&
+                      notification.overscroll < -16 &&
+                      !_storiesExpanded) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _storiesExpanded = true);
+                  } else if (notification is ScrollUpdateNotification &&
+                      notification.metrics.pixels < -28 &&
+                      !_storiesExpanded) {
+                    HapticFeedback.selectionClick();
+                    setState(() => _storiesExpanded = true);
+                  } else if (notification is ScrollUpdateNotification &&
+                      notification.metrics.pixels > 48 &&
+                      _storiesExpanded) {
+                    setState(() => _storiesExpanded = false);
+                  }
+                  return false;
+                },
+                child: TabBarView(
+                  controller: _tabController,
+                  physics: const NeverScrollableScrollPhysics(), // stable inner tabs
+                  children: const [
+                    MessagesScreen(),
+                    CommunitiesScreen(),
+                    EventsScreen(),
+                    RadarScreen(),
+                  ],
+                ),
               ),
             ),
           ],
+        );
+          },
         ),
       ),
     );

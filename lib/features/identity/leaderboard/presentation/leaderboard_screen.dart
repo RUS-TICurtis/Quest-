@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -345,7 +346,7 @@ class LeaderboardScreen extends ConsumerWidget {
                     width: hasCrown ? 3 : 2,
                   ),
                   image: DecorationImage(
-                    image: NetworkImage(entry.avatar),
+                    image: AppAvatar.cachedImageProvider(entry.avatar),
                     fit: BoxFit.cover,
                   ),
                 ),
@@ -463,7 +464,7 @@ class LeaderboardScreen extends ConsumerWidget {
             SizedBox(width: 12),
             CircleAvatar(
               radius: 20,
-              backgroundImage: NetworkImage(entry.avatar),
+              backgroundImage: AppAvatar.cachedImageProvider(entry.avatar),
             ),
             SizedBox(width: 12),
             Expanded(
@@ -605,7 +606,7 @@ class LeaderboardScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
                   image: DecorationImage(
-                    image: NetworkImage(guild.bannerUrl),
+                    image: AppAvatar.cachedImageProvider(guild.bannerUrl),
                     fit: BoxFit.cover,
                     colorFilter: ColorFilter.mode(
                       context.colors.background.withValues(alpha: 0.4),

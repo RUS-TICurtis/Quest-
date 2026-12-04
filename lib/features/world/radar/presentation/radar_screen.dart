@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -289,7 +290,7 @@ class _RadarScreenState extends ConsumerState<RadarScreen>
                                   ),
                                 ],
                                 image: DecorationImage(
-                                  image: NetworkImage(member.avatar),
+                                  image: AppAvatar.cachedImageProvider(member.avatar),
                                   fit: BoxFit.cover,
                                 ),
                               ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
@@ -116,60 +118,70 @@ class BubbleContainer extends StatelessWidget {
     final bg = isMe
         ? context.colors.questBlue.withValues(alpha: 0.9)
         : context.colors.card;
+    final maxBubbleWidth =
+        math.min(MediaQuery.of(context).size.width * 0.74, 480.0);
 
-    return Padding(
-      padding: EdgeInsets.only(
-        top: position == MessageGroupPosition.first || position == MessageGroupPosition.alone ? 6 : 2,
-        bottom: position == MessageGroupPosition.last || position == MessageGroupPosition.alone ? 6 : 2,
-        left: isMe ? 48 : 8,
-        right: isMe ? 8 : 48,
-      ),
-      child: Column(
-        crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            child: Container(
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: _getBorderRadius(),
-              ),
-              child: child,
-            ),
-          ),
-          if (reactions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
-              child: Wrap(
-                spacing: 4,
-                runSpacing: 4,
-                children: reactions.map((r) {
-                  return GestureDetector(
-                    onTap: () => onReactionTap?.call(r.emoji),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: context.colors.surface,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: context.colors.questBlue.withValues(alpha: 0.35),
-                        ),
-                      ),
-                      child: Text(
-                        '${r.emoji} ${r.count}',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: context.colors.textPrimary,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Padding(
+        padding: EdgeInsets.only(
+          top: position == MessageGroupPosition.first || position == MessageGroupPosition.alone ? 6 : 2,
+          bottom: position == MessageGroupPosition.last || position == MessageGroupPosition.alone ? 6 : 2,
+          left: isMe ? 48 : 10,
+          right: isMe ? 10 : 48,
+        ),
+        child: Column(
+          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              onTap: onTap,
+              onLongPress: onLongPress,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxBubbleWidth),
+                child: IntrinsicWidth(
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: _getBorderRadius(),
                     ),
-                  );
-                }).toList(),
+                    child: child,
+                  ),
+                ),
               ),
             ),
-        ],
+            if (reactions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4, left: 4, right: 4),
+                child: Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  children: reactions.map((r) {
+                    return GestureDetector(
+                      onTap: () => onReactionTap?.call(r.emoji),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: context.colors.surface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: context.colors.questBlue.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          '${r.emoji} ${r.count}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: context.colors.textPrimary,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -189,44 +201,10 @@ class BubbleMetaRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final onlineColor = isMe ? Colors.white : context.colors.questBlue;
-    final badgeColor = onlineColor;
-    final badgeBg = isMe
-        ? Colors.white.withValues(alpha: 0.18)
-        : context.colors.questBlue.withValues(alpha: 0.14);
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          margin: const EdgeInsets.only(right: 5),
-          decoration: BoxDecoration(
-            color: badgeBg,
-            borderRadius: BorderRadius.circular(4),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                LucideIcons.zap,
-                size: 9,
-                color: badgeColor,
-              ),
-              const SizedBox(width: 2.5),
-              Text(
-                'Online',
-                style: TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: FontWeight.w700,
-                  color: badgeColor,
-                  letterSpacing: 0.2,
-                ),
-              ),
-            ],
-          ),
-        ),
         Text(
           time,
           style: TextStyle(

@@ -10,6 +10,13 @@ class TextExperienceCanvas extends StatelessWidget {
     required this.textController,
   });
 
+  double _computeFontSize(int length) {
+    if (length <= 40) return 18;
+    if (length >= 200) return 13;
+    // Linearly shrink from 18 down to 13 between 40 and 200 characters.
+    return 18 - ((length - 40) / 160) * 5;
+  }
+
   @override
   Widget build(BuildContext context) {
     return AnimatedContainer(
@@ -23,40 +30,36 @@ class TextExperienceCanvas extends StatelessWidget {
       ),
       padding: const EdgeInsets.symmetric(horizontal: 28),
       child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            TextField(
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: textController,
+          builder: (context, value, _) {
+            final len = value.text.characters.length;
+            final fontSize = _computeFontSize(len);
+            return TextField(
+              autofocus: true,
               textCapitalization: TextCapitalization.sentences,
               controller: textController,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              maxLength: 200,
+              style: TextStyle(
                 color: Colors.white,
-                fontSize: 26,
-                fontWeight: FontWeight.bold,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w600,
                 height: 1.4,
               ),
               maxLines: null,
               cursorColor: Colors.white,
               decoration: const InputDecoration(
-                hintText: 'Share a story or quest update...',
-                hintStyle: TextStyle(
-                  color: Colors.white60,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w500,
-                ),
+                filled: false,
+                fillColor: Colors.transparent,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                counterText: '',
               ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Tap the color circle below to switch backgrounds',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.65),
-                fontSize: 13,
-              ),
-            ),
-          ],
+            );
+          },
         ),
       ),
     );

@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'dart:async';
 
 import 'package:agora_rtc_engine/agora_rtc_engine.dart';
@@ -28,6 +29,9 @@ class _CallScreenState extends ConsumerState<CallScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final active = ref.read(callControllerProvider);
+      if (active.remoteUid != null) {
+        _ensureTimerRunning();
+      }
       if (active.session?.id != widget.callId) {
         ref.read(callControllerProvider.notifier).joinCallSession(widget.callId);
       }
@@ -66,7 +70,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
         _ensureTimerRunning();
       }
       if (next.session?.isTerminal == true && prev?.session?.isTerminal != true) {
-        if (mounted && context.canPop()) {
+        if (context.mounted && context.canPop()) {
           context.pop();
         }
       }
@@ -86,7 +90,16 @@ class _CallScreenState extends ConsumerState<CallScreen> {
                 ? 'Connecting...'
                 : 'Ringing...');
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await ref.read(callControllerProvider.notifier).endCall();
+        if (context.mounted && context.canPop()) {
+          context.pop();
+        }
+      },
+      child: Scaffold(
       backgroundColor: colors.background,
       body: Stack(
         fit: StackFit.expand,
@@ -242,6 +255,7 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 }
@@ -268,7 +282,7 @@ class _AudioCallBackdrop extends StatelessWidget {
             radius: 52,
             backgroundColor: colors.questBlue.withValues(alpha: 0.18),
             backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
-                ? NetworkImage(avatarUrl!)
+                ? AppAvatar.cachedImageProvider(avatarUrl!)
                 : null,
             child: (avatarUrl == null || avatarUrl!.isEmpty)
                 ? Text(

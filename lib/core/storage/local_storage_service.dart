@@ -25,6 +25,7 @@ class LocalStorageService {
   static const String keyProfileUsername = 'profile_username';
   static const String keyProfileBio = 'profile_bio';
   static const String keyProfileOnboardingCompleted = 'profile_onboarding_completed';
+  static const String keyPendingAvatarPath = 'pending_avatar_path';
 
   // ── Notification keys ────────────────────────────────────────────────────
   static const String keyNotifyDMs = 'notify_dms';
@@ -156,6 +157,16 @@ class LocalStorageService {
     };
   }
 
+  Future<void> setPendingAvatarPath(String? path) async {
+    if (path == null || path.isEmpty) {
+      await _prefs.remove(keyPendingAvatarPath);
+    } else {
+      await _prefs.setString(keyPendingAvatarPath, path);
+    }
+  }
+
+  String? getPendingAvatarPath() => _prefs.getString(keyPendingAvatarPath);
+
   Future<void> clearProfile() async {
     for (final k in [
       keyProfileUserId,
@@ -166,6 +177,7 @@ class LocalStorageService {
       keyProfileUsername,
       keyProfileBio,
       keyProfileOnboardingCompleted,
+      keyPendingAvatarPath,
       keyLikedVideoIds,
     ]) {
       await _prefs.remove(k);

@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -481,7 +482,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
                   width: speaker.isSpeaking ? 2.5 : 1,
                 ),
                 image: DecorationImage(
-                  image: NetworkImage(speaker.avatar),
+                  image: AppAvatar.cachedImageProvider(speaker.avatar),
                   fit: BoxFit.cover,
                 ),
               ),
@@ -590,7 +591,7 @@ class _StageScreenState extends ConsumerState<StageScreen>
           children: [
             CircleAvatar(
               radius: 24,
-              backgroundImage: NetworkImage(listener.avatar),
+              backgroundImage: AppAvatar.cachedImageProvider(listener.avatar),
             ),
             if (listener.hasHandRaised)
               Positioned(

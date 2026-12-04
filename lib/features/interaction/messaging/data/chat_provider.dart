@@ -423,8 +423,8 @@ class ChatNotifier extends StreamNotifier<ChatState> {
     );
   }
 
-  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5}) async {
-    await _repository.sendVoiceNote(threadId, durationSeconds: durationSeconds);
+  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5, String? filePath}) async {
+    await _repository.sendVoiceNote(threadId, durationSeconds: durationSeconds, filePath: filePath);
   }
 
   Future<void> markThreadRead(String threadId) async {

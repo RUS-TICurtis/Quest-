@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -26,6 +27,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onDeleteChatPressed;
   final VoidCallback? onInfoPressed;
   final bool isPeerTyping;
+  final bool embedded;
 
   const ChatAppBar({
     super.key,
@@ -48,6 +50,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onDeleteChatPressed,
     this.onInfoPressed,
     this.isPeerTyping = false,
+    this.embedded = false,
   });
 
   void _handleProfileOrInfoTap(BuildContext context) {
@@ -202,19 +205,22 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     return AppBar(
       backgroundColor: colors.surface,
       elevation: 0.5,
-      leadingWidth: 40,
-      leading: IconButton(
-        padding: const EdgeInsets.only(left: 8),
-        icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          if (context.canPop()) {
-            context.pop();
-          } else {
-            context.go('/connect');
-          }
-        },
-      ),
+      automaticallyImplyLeading: !embedded,
+      leadingWidth: embedded ? 0 : 40,
+      leading: embedded
+          ? null
+          : IconButton(
+              padding: const EdgeInsets.only(left: 8),
+              icon: Icon(LucideIcons.arrowLeft, color: colors.textPrimary),
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go('/connect');
+                }
+              },
+            ),
       title: InkWell(
         onTap: () => _handleProfileOrInfoTap(context),
         borderRadius: BorderRadius.circular(8),
@@ -228,7 +234,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                     radius: 19,
                     backgroundColor: avatarColor.withValues(alpha: 0.25),
                     backgroundImage: thread.avatarUrl != null
-                        ? NetworkImage(thread.avatarUrl!)
+                        ? AppAvatar.cachedImageProvider(thread.avatarUrl!)
                         : null,
                     child: thread.avatarUrl == null
                         ? (isAi

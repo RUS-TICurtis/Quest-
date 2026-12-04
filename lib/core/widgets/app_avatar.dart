@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:quest/core/widgets/local_image_helper.dart';
 
-/// Reusable application-wide avatar component that guarantees an avatar image
-/// or an elegant, styled first-name initial fallback.
+/// Reusable application-wide avatar component with persistent disk caching
+/// via [CachedNetworkImage] and an initial-letter fallback.
 class AppAvatar extends StatelessWidget {
   final String? avatarUrl;
   final String? name;
@@ -27,6 +29,54 @@ class AppAvatar extends StatelessWidget {
     this.onTap,
     this.border,
   });
+
+  /// Returns true when [url] points to a local file path rather than HTTP(S).
+  static bool isLocalFile(String url) {
+    final trimmed = url.trim();
+    return trimmed.isNotEmpty &&
+        !trimmed.startsWith('http://') &&
+        !trimmed.startsWith('https://');
+  }
+
+  /// Returns a disk-cached [ImageProvider] for avatar URLs (or local file
+  /// provider for offline-first pending avatars), bounded to [maxSize].
+  static ImageProvider cachedImageProvider(String url, {int maxSize = 256}) {
+    final trimmed = url.trim();
+    if (isLocalFile(trimmed)) {
+      final local = createLocalImageProvider(trimmed);
+      if (local != null) return local;
+    }
+    return CachedNetworkImageProvider(
+      trimmed,
+      maxWidth: maxSize,
+      maxHeight: maxSize,
+    );
+  }
+
+  /// Evicts an avatar URL or local file path from both persistent disk cache
+  /// and Flutter's in-memory [ImageCache].
+  static Future<void> evictAvatarCache(String? url) async {
+    final trimmed = url?.trim() ?? '';
+    if (trimmed.isEmpty) return;
+    try {
+      if (isLocalFile(trimmed)) {
+        await evictLocalImageProvider(trimmed);
+        return;
+      }
+      await CachedNetworkImage.evictFromCache(trimmed);
+      await CachedNetworkImageProvider(
+        trimmed,
+        maxWidth: 256,
+        maxHeight: 256,
+      ).evict();
+      await CachedNetworkImageProvider(
+        trimmed,
+        maxWidth: 1024,
+        maxHeight: 1024,
+      ).evict();
+      await CachedNetworkImageProvider(trimmed).evict();
+    } catch (_) {}
+  }
 
   /// Extracts the first character of the display name (uppercased).
   /// Falls back to 'U' (for User) if no valid name is available.
@@ -63,35 +113,62 @@ class AppAvatar extends StatelessWidget {
     final effectiveFontSize = fontSize ?? (radius * 0.85);
 
     final hasNetworkImage = avatarUrl != null && avatarUrl!.trim().isNotEmpty;
+    final cachePx = (radius * 3).round().clamp(64, 512);
 
-    Widget avatarWidget = Container(
-      width: radius * 2,
-      height: radius * 2,
-      decoration: BoxDecoration(
-        color: bg,
-        shape: BoxShape.circle,
-        border: border,
-        image: hasNetworkImage
-            ? DecorationImage(
-                image: NetworkImage(avatarUrl!.trim()),
-                fit: BoxFit.cover,
-                onError: (_, _) {},
-              )
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: hasNetworkImage
-          ? null
-          : Text(
-              initial,
-              style: TextStyle(
-                color: fg,
-                fontSize: effectiveFontSize,
-                fontWeight: FontWeight.bold,
-                height: 1,
-              ),
+    Widget fallbackWidget() => Container(
+          width: radius * 2,
+          height: radius * 2,
+          decoration: BoxDecoration(
+            color: bg,
+            shape: BoxShape.circle,
+            border: border,
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            initial,
+            style: TextStyle(
+              color: fg,
+              fontSize: effectiveFontSize,
+              fontWeight: FontWeight.bold,
+              height: 1,
             ),
-    );
+          ),
+        );
+
+    Widget avatarWidget = hasNetworkImage
+        ? Container(
+            width: radius * 2,
+            height: radius * 2,
+            decoration: BoxDecoration(
+              color: bg,
+              shape: BoxShape.circle,
+              border: border,
+            ),
+            child: ClipOval(
+              child: isLocalFile(avatarUrl!)
+                  ? (buildLocalImageWidget(
+                          avatarUrl!,
+                          key: ValueKey(avatarUrl!.trim()),
+                          width: radius * 2,
+                          height: radius * 2,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => fallbackWidget(),
+                        ) ??
+                        fallbackWidget())
+                  : CachedNetworkImage(
+                      key: ValueKey(avatarUrl!.trim()),
+                      imageUrl: avatarUrl!.trim(),
+                      width: radius * 2,
+                      height: radius * 2,
+                      fit: BoxFit.cover,
+                      memCacheWidth: cachePx,
+                      memCacheHeight: cachePx,
+                      placeholder: (_, _) => fallbackWidget(),
+                      errorWidget: (_, _, _) => fallbackWidget(),
+                    ),
+            ),
+          )
+        : fallbackWidget();
 
     if (showOnlineBadge) {
       avatarWidget = Stack(

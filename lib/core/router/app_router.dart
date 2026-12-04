@@ -37,6 +37,46 @@ import 'package:quest/features/interaction/notifications/presentation/notificati
 import 'package:quest/core/shell/main_shell.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
 
+int _lastShellTabIndex = 0;
+
+CustomTransitionPage<void> _buildShellTabPage(
+  GoRouterState state,
+  int tabIndex,
+  Widget child,
+) {
+  final direction = tabIndex > _lastShellTabIndex
+      ? 1.0
+      : (tabIndex < _lastShellTabIndex ? -1.0 : 0.0);
+  _lastShellTabIndex = tabIndex;
+
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 220),
+    reverseTransitionDuration: const Duration(milliseconds: 180),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+      );
+      if (direction == 0.0) {
+        return FadeTransition(opacity: curved, child: child);
+      }
+      final offsetTween = Tween<Offset>(
+        begin: Offset(direction * 0.16, 0),
+        end: Offset.zero,
+      );
+      return FadeTransition(
+        opacity: curved,
+        child: SlideTransition(
+          position: offsetTween.animate(curved),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
 /// A [ChangeNotifier] that wraps Riverpod's [Ref] so [GoRouter] can
 /// listen to auth-state changes and re-evaluate its redirect guard.
 class _RouterNotifier extends ChangeNotifier {
@@ -122,7 +162,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final profile = ref.read(userProvider);
           // Destination depends on the profile: hold at the splash until the
           // backend has answered (loading or failed — splash renders retry).
-          if (!profile.hasValue) return isSplash ? null : '/';
+          // Note: when auth transitions unauthenticated -> member, userProvider
+          // enters AsyncLoading while still holding stale UserState.initial()
+          // (onboardingCompleted == false); wait for the real profile load.
+          if (!profile.hasValue ||
+              (profile.isLoading &&
+                  profile.value?.onboardingCompleted != true)) {
+            return isSplash ? null : '/';
+          }
           final done = profile.requireValue.onboardingCompleted;
           if (!done) return isOnboarding ? null : '/onboarding';
           if (isEntryRoute || isOnboarding) return target ?? '/home';
@@ -171,7 +218,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/home',
             name: 'home',
-            builder: (context, state) => HomeScreen(),
+            pageBuilder: (context, state) =>
+                _buildShellTabPage(state, 0, HomeScreen()),
           ),
           GoRoute(
             path: '/feed',
@@ -185,7 +233,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/explore',
             name: 'explore',
-            builder: (context, state) => ExploreScreen(),
+            pageBuilder: (context, state) =>
+                _buildShellTabPage(state, 1, ExploreScreen()),
             routes: [
               GoRoute(
                 path: 'search',
@@ -198,13 +247,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/create',
             name: 'create',
-            builder: (context, state) => CreateScreen(),
+            pageBuilder: (context, state) =>
+                _buildShellTabPage(state, 2, CreateScreen()),
           ),
           GoRoute(
             path: '/connect',
             name: 'connect',
-            builder: (context, state) => ConnectScreen(
-              initialTab: state.uri.queryParameters['tab'],
+            pageBuilder: (context, state) => _buildShellTabPage(
+              state,
+              3,
+              ConnectScreen(
+                initialTab: state.uri.queryParameters['tab'],
+              ),
             ),
             routes: [
               GoRoute(
@@ -275,7 +329,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/profile',
             name: 'profile',
-            builder: (context, state) => ProfileScreen(),
+            pageBuilder: (context, state) =>
+                _buildShellTabPage(state, 4, ProfileScreen()),
             routes: [
               GoRoute(
                 path: 'videos',

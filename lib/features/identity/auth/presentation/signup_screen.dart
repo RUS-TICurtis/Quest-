@@ -130,6 +130,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
   Future<void> _handleGoogleSignIn() async {
     HapticFeedback.lightImpact();
+    setState(() => _isLoading = true);
     final messenger = ScaffoldMessenger.of(context);
     final colors = context.colors;
 
@@ -190,6 +191,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
           duration: const Duration(seconds: 4),
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -359,7 +362,8 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
                                   isFullWidth: true,
                                   variant: QuestButtonVariant.secondary,
                                   icon: LucideIcons.globe,
-                                  onPressed: _handleGoogleSignIn,
+                                  isLoading: _isLoading,
+                                  onPressed: _isLoading ? null : _handleGoogleSignIn,
                                 ),
                                 
                                 const SizedBox(height: 24),

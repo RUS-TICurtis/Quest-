@@ -13,7 +13,9 @@ import 'my_status_modal.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 
 class StoriesBar extends ConsumerWidget {
-  const StoriesBar({super.key});
+  final bool isCompact;
+
+  const StoriesBar({super.key, this.isCompact = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -43,13 +45,21 @@ class StoriesBar extends ConsumerWidget {
     
     final hasMyStories = myStories.isNotEmpty;
 
-    return SizedBox(
-      height: 116,
+    final double barHeight = isCompact ? 40 : 116;
+    final double avatarSize = isCompact ? 34 : 72;
+    final double avatarRadius = isCompact ? 16 : 35;
+    final double ringPadding = isCompact ? 1.5 : 2.5;
+    final double itemGap = isCompact ? 8 : 14;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      height: barHeight,
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 16),
         scrollDirection: Axis.horizontal,
         itemCount: groupedOtherStories.length + 1,
-        separatorBuilder: (_, _) => const SizedBox(width: 14),
+        separatorBuilder: (_, _) => SizedBox(width: itemGap),
         itemBuilder: (context, index) {
           if (index == 0) {
             // "My Story" button: tap opens full-screen story viewer; long press opens status details
@@ -73,22 +83,25 @@ class StoriesBar extends ConsumerWidget {
                 }
               },
               child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Stack(
                     children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        padding: const EdgeInsets.all(2.5),
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 240),
+                        curve: Curves.easeOutCubic,
+                        width: avatarSize,
+                        height: avatarSize,
+                        padding: EdgeInsets.all(ringPadding),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: hasMyStories
                                 ? context.colors.questBlue
                                 : context.colors.border,
-                            width: hasMyStories ? 2.5 : 2.0,
+                            width: isCompact ? 1.5 : (hasMyStories ? 2.5 : 2.0),
                           ),
-                          boxShadow: hasMyStories
+                          boxShadow: hasMyStories && !isCompact
                               ? [
                                   BoxShadow(
                                     color: context.colors.questBlue.withValues(
@@ -108,11 +121,11 @@ class StoriesBar extends ConsumerWidget {
                           clipBehavior: Clip.antiAlias,
                           child: Center(
                             child: hasMyStories
-                                ? _buildMyStoryAvatar(myStories.first, context, currentUser?.name)
+                                ? _buildMyStoryAvatar(myStories.first, context, currentUser?.name, radius: avatarRadius)
                                 : AppAvatar(
                                     name: currentUser?.name ?? 'You',
                                     avatarUrl: currentUser?.avatarUrl,
-                                    radius: 35,
+                                    radius: avatarRadius,
                                   ),
                           ),
                         ),
@@ -121,37 +134,39 @@ class StoriesBar extends ConsumerWidget {
                         bottom: 0,
                         right: 0,
                         child: Container(
-                          padding: const EdgeInsets.all(2),
+                          padding: EdgeInsets.all(isCompact ? 1 : 2),
                           decoration: BoxDecoration(
                             color: context.colors.questBlue,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: context.colors.background,
-                              width: 2,
+                              width: isCompact ? 1.2 : 2,
                             ),
                           ),
                           child: Icon(
                             hasMyStories ? LucideIcons.camera : LucideIcons.plus,
                             color: Colors.white,
-                            size: hasMyStories ? 13 : 16,
+                            size: isCompact ? 8 : (hasMyStories ? 13 : 16),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'My Story',
-                    style: TextStyle(
-                      color: hasMyStories
-                          ? context.colors.questBlue
-                          : context.colors.textSecondary,
-                      fontSize: 11,
-                      fontWeight: hasMyStories
-                          ? FontWeight.w700
-                          : FontWeight.w600,
+                  if (!isCompact) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'My Story',
+                      style: TextStyle(
+                        color: hasMyStories
+                            ? context.colors.questBlue
+                            : context.colors.textSecondary,
+                        fontSize: 11,
+                        fontWeight: hasMyStories
+                            ? FontWeight.w700
+                            : FontWeight.w600,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             );
@@ -170,11 +185,14 @@ class StoriesBar extends ConsumerWidget {
               );
             },
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  padding: const EdgeInsets.all(2.5),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 240),
+                  curve: Curves.easeOutCubic,
+                  width: avatarSize,
+                  height: avatarSize,
+                  padding: EdgeInsets.all(ringPadding),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: hasSeen
@@ -189,7 +207,7 @@ class StoriesBar extends ConsumerWidget {
                             end: Alignment.bottomRight,
                           ),
                     border: hasSeen
-                        ? Border.all(color: context.colors.border, width: 2)
+                        ? Border.all(color: context.colors.border, width: isCompact ? 1.5 : 2)
                         : null,
                   ),
                   child: Container(
@@ -207,27 +225,29 @@ class StoriesBar extends ConsumerWidget {
                             memCacheWidth: 160,
                             maxWidthDiskCache: 240,
                             errorWidget: (context, url, error) =>
-                                _buildFallbackIcon(story, context),
+                                _buildFallbackIcon(story, context, radius: avatarRadius),
                           )
-                        : _buildFallbackIcon(story, context),
+                        : _buildFallbackIcon(story, context, radius: avatarRadius),
                   ),
                 ),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: 74,
-                  child: Text(
-                    story.authorName,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: hasSeen ? context.colors.textMuted : Colors.white,
-                      fontSize: 11,
-                      fontWeight: hasSeen ? FontWeight.normal : FontWeight.w700,
-                      height: 1.2,
+                if (!isCompact) ...[
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: 74,
+                    child: Text(
+                      story.authorName,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: hasSeen ? context.colors.textMuted : Colors.white,
+                        fontSize: 11,
+                        fontWeight: hasSeen ? FontWeight.normal : FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           );
@@ -236,15 +256,15 @@ class StoriesBar extends ConsumerWidget {
     );
   }
 
-  Widget _buildFallbackIcon(StoryItem story, BuildContext context) {
+  Widget _buildFallbackIcon(StoryItem story, BuildContext context, {double radius = 35}) {
     return AppAvatar(
       name: story.authorName,
       avatarUrl: story.authorAvatar,
-      radius: 35,
+      radius: radius,
     );
   }
 
-  Widget _buildMyStoryAvatar(StoryItem story, BuildContext context, String? currentUserName) {
+  Widget _buildMyStoryAvatar(StoryItem story, BuildContext context, String? currentUserName, {double radius = 35}) {
     final effectiveName = currentUserName ?? story.authorName;
     if (story.muxPlaybackId != null && story.muxPlaybackId!.isNotEmpty) {
       return CachedNetworkImage(
@@ -254,7 +274,7 @@ class StoriesBar extends ConsumerWidget {
         height: double.infinity,
         memCacheWidth: 160,
         maxWidthDiskCache: 240,
-        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: radius),
       );
     } else if (story.content != null && story.content!.startsWith('http')) {
       return CachedNetworkImage(
@@ -264,7 +284,7 @@ class StoriesBar extends ConsumerWidget {
         height: double.infinity,
         memCacheWidth: 160,
         maxWidthDiskCache: 240,
-        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: radius),
       );
     } else if (story.authorAvatar != null && story.authorAvatar!.isNotEmpty) {
       return CachedNetworkImage(
@@ -274,9 +294,9 @@ class StoriesBar extends ConsumerWidget {
         height: double.infinity,
         memCacheWidth: 160,
         maxWidthDiskCache: 240,
-        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: 35),
+        errorWidget: (_, _, _) => AppAvatar(name: effectiveName, radius: radius),
       );
     }
-    return AppAvatar(name: effectiveName, radius: 35);
+    return AppAvatar(name: effectiveName, radius: radius);
   }
 }

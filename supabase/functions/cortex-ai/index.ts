@@ -53,7 +53,13 @@ serve(async (req: Request) => {
       },
     };
 
-    const models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+    const models = [
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-flash-latest",
+      "gemini-2.0-flash",
+      "gemini-1.5-flash",
+    ];
     for (const model of models) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`;
       const res = await fetch(url, {
@@ -75,6 +81,48 @@ serve(async (req: Request) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+    }
+
+    // Dynamic fallback: discover available generateContent models for this API key
+    try {
+      const listRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models?key=${geminiApiKey}`
+      );
+      if (listRes.ok) {
+        const listData = await listRes.json();
+        const available = (listData?.models ?? [])
+          .filter((m: { supportedGenerationMethods?: string[]; name?: string }) =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes("generateContent") &&
+            typeof m.name === "string"
+          )
+          .map((m: { name: string }) => m.name.replace(/^models\//, ""))
+          .sort((a: string, b: string) =>
+            (b.includes("flash") ? 1 : 0) - (a.includes("flash") ? 1 : 0)
+          );
+
+        for (const model of available.slice(0, 3)) {
+          const res = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            }
+          );
+          if (!res.ok) continue;
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+          if (rawText) {
+            return new Response(JSON.stringify({ text: rawText, model }), {
+              status: 200,
+              headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+          }
+        }
+      }
+    } catch (discoverErr) {
+      console.error("[cortex-ai] Model discovery failed:", discoverErr);
     }
 
     return new Response(

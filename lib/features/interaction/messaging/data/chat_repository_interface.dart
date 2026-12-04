@@ -37,7 +37,7 @@ abstract class ChatRepository {
     String? description,
     String? avatarUrl,
   });
-  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5});
+  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5, String? filePath});
   Future<void> markThreadRead(String threadId);
   Future<void> markThreadUnread(String threadId);
   Future<void> togglePinThread(String threadId);

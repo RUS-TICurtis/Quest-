@@ -1,3 +1,5 @@
+import 'package:quest/core/widgets/app_avatar.dart';
+import 'package:quest/features/identity/profile/presentation/widgets/avatar_preview_screen.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:io';
 import 'package:quest/core/theme/app_colors.dart';
@@ -51,13 +53,15 @@ class ProfileScreen extends ConsumerWidget {
             Center(
               child: Column(
                 children: [
-                  Stack(
+                  GestureDetector(
+                    onTap: () => AvatarPreviewScreen.show(context),
+                    child: Stack(
                     children: [
                       CircleAvatar(
                         radius: 48,
                         backgroundColor: AppColors.border,
                         backgroundImage: (userState.avatarUrl != null && userState.avatarUrl!.isNotEmpty)
-                            ? NetworkImage(userState.avatarUrl!)
+                            ? AppAvatar.cachedImageProvider(userState.avatarUrl!)
                             : null as ImageProvider?,
                         child: (userState.avatarUrl == null || userState.avatarUrl!.isEmpty)
                             ? Text(
@@ -87,6 +91,7 @@ class ProfileScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ),
                   ),
                   SizedBox(height: 16),
                   Text(

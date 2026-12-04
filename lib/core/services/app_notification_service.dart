@@ -1,5 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:quest/core/services/windows_toast_helper_stub.dart'
+    if (dart.library.io) 'package:quest/core/services/windows_toast_helper.dart';
+
+class InAppChatNotification {
+  final String? roomId;
+  final String senderName;
+  final String preview;
+
+  const InAppChatNotification({
+    this.roomId,
+    required this.senderName,
+    required this.preview,
+  });
+}
 
 /// Central service for dispatching device-level local notifications.
 ///
@@ -16,6 +32,11 @@ class AppNotificationService {
 
   final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
+  final StreamController<InAppChatNotification> _inAppChatController =
+      StreamController<InAppChatNotification>.broadcast();
+
+  Stream<InAppChatNotification> get inAppChatStream =>
+      _inAppChatController.stream;
 
   bool _initialized = false;
 
@@ -125,13 +146,52 @@ class AppNotificationService {
     await _plugin.show(uploadProgressId, 'Quest Upload', statusText, details);
   }
 
+  /// Explicitly requests notification permissions on supported platforms.
+  Future<bool> requestPermissions() async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows) {
+      return true;
+    }
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      final androidPlugin = _plugin.resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin>();
+      final granted = await androidPlugin?.requestNotificationsPermission();
+      return granted ?? false;
+    }
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final iosPlugin = _plugin.resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin>();
+      final granted = await iosPlugin?.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return granted ?? false;
+    }
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      final macPlugin = _plugin.resolvePlatformSpecificImplementation<
+          MacOSFlutterLocalNotificationsPlugin>();
+      final granted = await macPlugin?.requestPermissions(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      return granted ?? false;
+    }
+    return false;
+  }
+
   /// Replaces the progress notification with a completion alert.
   Future<void> showUploadComplete({bool usedFallback = false}) async {
-    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
-    await _plugin.cancel(uploadProgressId);
+    if (kIsWeb) return;
     final body = usedFallback
         ? 'Your video is live! (Cloudinary backup)'
         : 'Your video is ready on Quest!';
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await showWindowsToast(title: 'Upload Complete', body: body);
+      return;
+    }
+    if (!_initialized) return;
+    await _plugin.cancel(uploadProgressId);
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
         _uploadChannelId,
@@ -147,7 +207,15 @@ class AppNotificationService {
 
   /// Shows a notification when an upload fails.
   Future<void> showUploadFailed() async {
-    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
+    if (kIsWeb) return;
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await showWindowsToast(
+        title: 'Upload Failed',
+        body: 'Something went wrong. Please try again.',
+      );
+      return;
+    }
+    if (!_initialized) return;
     await _plugin.cancel(uploadProgressId);
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -169,13 +237,33 @@ class AppNotificationService {
 
   // ─── Chat Notifications ───────────────────────────────────────────────────
 
-  /// Dispatches a chat message notification.
+  /// Dispatches a chat message notification (mobile system tray, Windows
+  /// Notification Area toast, and in-app banner stream).
   Future<void> showChatMessage({
     required String senderName,
     required String preview,
+    String? roomId,
   }) async {
-    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
-    final details = NotificationDetails(
+    if (!_inAppChatController.isClosed) {
+      _inAppChatController.add(
+        InAppChatNotification(
+          roomId: roomId,
+          senderName: senderName,
+          preview: preview,
+        ),
+      );
+    }
+
+    if (kIsWeb) return;
+
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await showWindowsToast(title: senderName, body: preview);
+      return;
+    }
+
+    if (!_initialized) return;
+    final notifId = roomId != null ? (roomId.hashCode & 0x7fffffff) : chatId;
+    const details = NotificationDetails(
       android: AndroidNotificationDetails(
         _chatChannelId,
         'Messages',
@@ -184,8 +272,26 @@ class AppNotificationService {
         priority: Priority.high,
         icon: '@mipmap/ic_launcher',
       ),
+      iOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
+      macOS: DarwinNotificationDetails(
+        presentAlert: true,
+        presentBadge: true,
+        presentSound: true,
+      ),
     );
-    await _plugin.show(chatId, senderName, preview, details);
+    await _plugin.show(notifId, senderName, preview, details, payload: roomId);
+  }
+
+  /// Cancels any active notification for [roomId] when the user opens the chat.
+  Future<void> cancelChatNotification(String roomId) async {
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows || !_initialized) {
+      return;
+    }
+    await _plugin.cancel(roomId.hashCode & 0x7fffffff);
   }
 
   // ─── General Notifications ────────────────────────────────────────────────
@@ -195,7 +301,12 @@ class AppNotificationService {
     required String title,
     required String body,
   }) async {
-    if (!_initialized || kIsWeb || defaultTargetPlatform == TargetPlatform.windows) return;
+    if (kIsWeb) return;
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      await showWindowsToast(title: title, body: body);
+      return;
+    }
+    if (!_initialized) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
         _generalChannelId,

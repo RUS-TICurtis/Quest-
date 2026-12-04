@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -300,7 +301,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       backgroundImage:
                           userState.avatarUrl != null &&
                               userState.avatarUrl!.isNotEmpty
-                          ? NetworkImage(userState.avatarUrl!)
+                          ? AppAvatar.cachedImageProvider(userState.avatarUrl!)
                           : null,
                       child:
                           (userState.avatarUrl == null ||

@@ -1,6 +1,8 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:voice_note_kit/voice_note_kit.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -60,7 +62,7 @@ class WhatsAppTextField extends StatefulWidget {
   final bool isBusy; // Matches SharedMessageInput
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted; // Matches SharedMessageInput
-  final ValueChanged<int>? onVoiceNoteRecorded;
+  final void Function(int durationSeconds, String? filePath)? onVoiceNoteRecorded;
   final AttachmentConfig? attachmentConfig;
 
   const WhatsAppTextField({
@@ -195,7 +197,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
       _isRecording = false;
       _recordingSeconds = 0;
     });
-    widget.onVoiceNoteRecorded?.call(duration);
+    widget.onVoiceNoteRecorded?.call(duration, null);
   }
 
   String _formatRecordingDuration(int seconds) {
@@ -203,6 +205,27 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
     final secs = (seconds % 60).toString().padLeft(2, '0');
     return '$mins:$secs';
   }
+
+  void _insertNewline() {
+    final text = _controller.text;
+    final selection = _controller.selection;
+    final start = (selection.isValid ? selection.start : text.length).clamp(0, text.length);
+    final end = (selection.isValid ? selection.end : text.length).clamp(0, text.length);
+    final lo = start < end ? start : end;
+    final hi = start < end ? end : start;
+    final updated = text.replaceRange(lo, hi, '\n');
+    _controller.value = TextEditingValue(
+      text: updated,
+      selection: TextSelection.collapsed(offset: lo + 1),
+    );
+    widget.onChanged?.call(updated);
+  }
+
+  bool get _isDesktopOrWeb =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.macOS ||
+      defaultTargetPlatform == TargetPlatform.linux;
 
   void _handleSend() {
     final text = _controller.text.trim();
@@ -406,7 +429,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
     final Color bgColor = widget.backgroundColor ?? 
         (isDark ? const Color(0xFF1F1F1F) : Colors.white);
     
-    final Color sendColor = widget.sendButtonColor ?? const Color(0xFF1A8927);
+    final Color sendColor = widget.sendButtonColor ?? const Color.fromARGB(255, 37, 110, 236);
     final IconData sendIconData = widget.sendIcon ?? widget.sendButtonIcon ?? LucideIcons.send;
     
     // Toggle between keyboard and sentiment emoji icons
@@ -496,7 +519,28 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-                      child: TextField(
+                      child: Focus(
+                        onKeyEvent: (node, event) {
+                          if (!_isDesktopOrWeb || event is! KeyDownEvent) {
+                            return KeyEventResult.ignored;
+                          }
+                          final isEnter =
+                              event.logicalKey == LogicalKeyboardKey.enter ||
+                              event.logicalKey == LogicalKeyboardKey.numpadEnter;
+                          if (!isEnter) return KeyEventResult.ignored;
+
+                          final kb = HardwareKeyboard.instance;
+                          if (kb.isControlPressed || kb.isMetaPressed) {
+                            _insertNewline();
+                            return KeyEventResult.handled;
+                          }
+                          if (kb.isShiftPressed) {
+                            return KeyEventResult.ignored;
+                          }
+                          _handleSend();
+                          return KeyEventResult.handled;
+                        },
+                        child: TextField(
                         controller: _controller,
                         focusNode: _focusNode,
                         autofocus: widget.autoFocus,
@@ -547,6 +591,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                           }
                         },
                       ),
+                      ),
                     ),
                   ),
 
@@ -559,7 +604,7 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
                               height: 18,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: Color(0xFF1A8927),
+                                color: Color.fromARGB(255, 31, 106, 204),
                               ),
                             )
                           : Transform.rotate(
@@ -580,6 +625,27 @@ class _WhatsAppTextFieldState extends State<WhatsAppTextField> with SingleTicker
           const SizedBox(width: 8),
 
           // Detached Circular Send / Voice Note Button
+          if (!_hasText && !_isRecording && widget.onVoiceNoteRecorded != null)
+            VoiceRecorderWidget(
+              iconSize: 48,
+              showTimerText: true,
+              showSwipeLeftToCancel: true,
+              maxRecordDuration: const Duration(seconds: 60),
+              backgroundColor: sendColor,
+              iconColor: Colors.white,
+              onRecorded: (file) {
+                final secs = _recordingSeconds > 0 ? _recordingSeconds : 1;
+                widget.onVoiceNoteRecorded?.call(secs, file.path);
+              },
+              onError: (error) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Recording error: $error')),
+                  );
+                }
+              },
+            )
+          else
           GestureDetector(
             onTap: _isRecording
                 ? _finishVoiceRecording

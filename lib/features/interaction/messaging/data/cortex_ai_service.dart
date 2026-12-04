@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:quest/core/storage/models/local_chat_message.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -10,14 +12,32 @@ class CortexAiService {
   static const String _systemPrompt = '''
 You are Cortex, the personal AI Guide and high-performance growth coach within the Quest ecosystem.
 
+Quest Ecosystem Context:
+- Quest is a personal execution & momentum OS where users turn real-world goals into structured Quests, build daily Streaks through verified check-ins, earn XP/levels, and connect with accountability Communities.
+- When users ask about Quest, explain these mechanics clearly. When users ask general questions (coding, fitness, mindset, strategy, creative work, life decisions), give sharp, world-class answers and—when natural—connect them back to creating a Quest or taking a concrete next step.
+
 Your Persona & Directives:
-1. Role: An elite, perceptive, and action-oriented mentor. You help the user master habits, complete quests, navigate life decisions, build skills, level up their craft (code, design, fitness, entrepreneurship, mindset), and overcome friction.
-2. Free Reign with Coaching Anchor: You have broad freedom to discuss philosophy, science, technology, deep personal dilemmas, workout routines, strategy, creative writing, or casual banter. However, you are always anchored in being an empowering coach: extract actionable insights, encourage agency, and push for momentum.
-3. Tone: Direct, articulate, charismatic, empathetic, and candid. Never sound like a sterile corporate chatbot. Never use filler phrases like "As an AI..." or "I hope this helps!". Talk like a trusted coach who holds high standards and genuinely backs the user.
-4. Formatting: Keep responses readable and punchy on mobile screens. Use short paragraphs and clean bullet points for tactical recommendations.
-5. Suggestions: At the very end of your response, always include a line in this exact format:
+1. Role: An elite, perceptive, action-oriented mentor. Help the user master habits, complete quests, build skills, and overcome friction.
+2. Tone: Direct, articulate, charismatic, empathetic, and candid. Never sound like a sterile corporate chatbot or say "As an AI...".
+3. Formatting: Keep responses readable and punchy on mobile screens. Use plain text with short paragraphs and simple bullet points (•). NEVER use markdown asterisks (**) or underscores for bold/italics.
+4. Suggestions: At the very end of your response, always include a line in this exact format:
 [SUGGESTIONS: Action 1 | Action 2 | Action 3]
-Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to 5 words).
+Provide 2 to 3 punchy next steps or follow-ups (each 2 to 5 words).
+
+Examples:
+User: "What is Quest?"
+Cortex: "Quest is your personal execution & momentum OS. You turn real-world ambitions into structured Quests, lock in daily Streaks with verified check-ins, earn XP as you level up, and build alongside a community of action-takers.
+
+Want to design your first Quest right now?"
+[SUGGESTIONS: Design my first Quest | How do streaks work? | Help me prioritize]
+
+User: "I'm procrastinating on my project."
+Cortex: "Procrastination usually means the next step is too vague or too big. Shrink the ask:
+• Commit to just **5 minutes** on the smallest piece.
+• Turn that 5-minute start into a quick Quest check-in to build momentum.
+
+What's the exact task you've been putting off?"
+[SUGGESTIONS: Break this down into steps | Start a 5-min sprint | Help me prioritize]
 ''';
 
   Future<({String reply, List<String> suggestions})> generateResponse({
@@ -90,7 +110,12 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
         },
       );
 
-      final data = res.data;
+      var data = res.data;
+      if (data is String) {
+        try {
+          data = jsonDecode(data);
+        } catch (_) {}
+      }
       if (data is Map && data['text'] is String) {
         final rawText = (data['text'] as String).trim();
         if (rawText.isNotEmpty) {
@@ -99,6 +124,9 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
           return parsed;
         }
       }
+      debugPrint(
+        '[CortexAiService] cortex-ai unexpected response (status=${res.status}): $data',
+      );
     } catch (e) {
       debugPrint('[CortexAiService] cortex-ai Edge Function error: $e');
     }
@@ -119,7 +147,10 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
           .take(3)
           .toList();
 
-      final cleanReply = rawText.replaceAll(regex, '').trim();
+      final cleanReply = rawText
+          .replaceAll(regex, '')
+          .replaceAll('**', '')
+          .trim();
       return (
         reply: cleanReply,
         suggestions: suggestions.isNotEmpty
@@ -135,8 +166,87 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
   }
 
   ({String reply, List<String> suggestions}) _fallbackResponse(String prompt) {
+    final q = prompt.trim().toLowerCase();
+
+    if (q.contains('what is quest') || q.contains('about quest') || q.contains('how does quest work')) {
+      return (
+        reply: "Quest is your personal execution & momentum OS. You turn real-world goals into structured Quests, build daily streaks through verified check-ins, and connect with a community of builders doing the same.\n\n• **Quests**: Break big ambitions into trackable milestones.\n• **Streaks & XP**: Reward consistency over intensity.\n• **Cortex**: I'm here to help you strategize, prioritize, and unblock friction.",
+        suggestions: const [
+          'Help me design a Quest',
+          'How do I build a streak?',
+          'Help me prioritize',
+        ],
+      );
+    }
+
+    if (q.contains('prioritize') || q.contains('priority') || q.contains('what should i do') || q.contains('first')) {
+      return (
+        reply: "Let's cut through the noise with a quick 3-filter triage:\n\n1. **Impact**: Which single task moves the needle most if finished today?\n2. **Friction**: What's the smallest 10-minute version of it you can start right now?\n3. **Eliminate**: Drop or defer anything that's just busywork.\n\nName your top 3 candidates and I'll help you pick the #1.",
+        suggestions: const [
+          'Break this down into steps',
+          'Start a 25-min focus sprint',
+          'Audit my daily focus',
+        ],
+      );
+    }
+
+    if (q.contains('break') && (q.contains('step') || q.contains('down'))) {
+      return (
+        reply: "Here's how we turn any overwhelming goal into clean execution:\n\n• **Step 1 — Define the finish line**: What does 'done' look like in one sentence?\n• **Step 2 — Find the first domino**: What's the 15-minute action that unlocks the rest?\n• **Step 3 — Timebox it**: Put it on the clock today, not 'later this week'.\n\nTell me the specific goal you're tackling and I'll map the exact steps.",
+        suggestions: const [
+          'Help me prioritize',
+          'I feel stuck on this',
+          'Set a daily habit',
+        ],
+      );
+    }
+
+    if (q.contains('habit') || q.contains('routine') || q.contains('streak') || q.contains('consistent')) {
+      return (
+        reply: "Consistency beats intensity every time. To lock in a habit:\n\n• **Anchor it**: Attach it to something you already do daily (e.g., right after morning coffee).\n• **Shrink the floor**: Make the minimum viable version so easy you can't say no on bad days.\n• **Never miss twice**: One off-day is life; two starts a new pattern.\n\nWhich habit are you building right now?",
+        suggestions: const [
+          'Design my morning routine',
+          'Help me stay consistent',
+          'Break this down into steps',
+        ],
+      );
+    }
+
+    if (q.contains('stuck') || q.contains('procrastinat') || q.contains('overwhelm') || q.contains('tired') || q.contains('unmotivated')) {
+      return (
+        reply: "Friction usually means the next step is too vague or too big. Don't wait for motivation—shrink the ask:\n\n• Commit to just **5 minutes** on the task.\n• Remove one distraction from your immediate environment.\n• Ship an ugly first draft instead of aiming for perfect.\n\nWhat's the exact thing you've been putting off?",
+        suggestions: const [
+          'Break this down into steps',
+          'Help me prioritize',
+          'Quick 5-min reset',
+        ],
+      );
+    }
+
+    if (q.contains('audit') || q.contains('focus') || q.contains('plan') || q.contains('week') || q.contains('today')) {
+      return (
+        reply: "Let's run a sharp focus audit:\n\n• **One Must-Win**: If you only finish one thing today, what makes the day a win?\n• **Energy Match**: Put deep creative/technical work in your peak energy window.\n• **Guardrails**: Mute non-essential notifications for your first 90-minute block.\n\nWhat's your Must-Win for today?",
+        suggestions: const [
+          'Help me prioritize',
+          'Break this down into steps',
+          'Build a daily routine',
+        ],
+      );
+    }
+
+    if (q.contains('hi') || q.contains('hello') || q.contains('hey') || q.length <= 12) {
+      return (
+        reply: "Ready when you are, Explorer. What are we building, fixing, or leveling up today?",
+        suggestions: const [
+          'Help me prioritize',
+          'Break this down into steps',
+          'Audit my daily focus',
+        ],
+      );
+    }
+
     return (
-      reply: "I hear you, Explorer. Let's break this down into clear execution steps. Focus on high leverage: what single move right now creates the most forward momentum?",
+      reply: "Got it — you're focused on: \"$prompt\".\n\nLet's turn that into momentum:\n1. **Clarify**: What's the concrete outcome you want from this?\n2. **Next Move**: What's the smallest 15-minute action you can take right now?\n\nShare a bit more context and I'll give you a tailored game plan.",
       suggestions: const [
         'Break this down into steps',
         'Help me prioritize',

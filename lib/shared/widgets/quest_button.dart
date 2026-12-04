@@ -8,6 +8,7 @@ class QuestButton extends StatefulWidget {
   final QuestButtonVariant variant;
   final bool isFullWidth;
   final IconData? icon;
+  final bool isLoading;
 
   const QuestButton({
     super.key,
@@ -16,6 +17,7 @@ class QuestButton extends StatefulWidget {
     this.variant = QuestButtonVariant.primary,
     this.isFullWidth = false,
     this.icon,
+    this.isLoading = false,
   });
 
   @override
@@ -88,10 +90,12 @@ class _QuestButtonState extends State<QuestButton>
     }
 
     return GestureDetector(
-      onTapDown: (_) => _controller.forward(),
+      onTapDown: (_) {
+        if (!widget.isLoading && widget.onPressed != null) _controller.forward();
+      },
       onTapUp: (_) {
         _controller.reverse();
-        widget.onPressed?.call();
+        if (!widget.isLoading) widget.onPressed?.call();
       },
       onTapCancel: () => _controller.reverse(),
       child: ScaleTransition(
@@ -114,9 +118,19 @@ class _QuestButtonState extends State<QuestButton>
                 : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              if (widget.icon != null) ...[
+              if (widget.isLoading) ...[
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: fgColor,
+                  ),
+                ),
+                const SizedBox(width: 10),
+              ] else if (widget.icon != null) ...[
                 Icon(widget.icon, color: fgColor, size: 20),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
               ],
               Text(
                 widget.label,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
+import 'package:quest/features/interaction/messaging/presentation/chat_screen.dart';
 import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/core/widgets/app_avatar.dart';
@@ -19,6 +20,8 @@ class MessagesScreen extends ConsumerStatefulWidget {
 
 class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   String _searchQuery = '';
+  String? _selectedThreadId;
+  String? _selectedRecipientName;
 
   @override
   Widget build(BuildContext context) {
@@ -66,9 +69,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
       return 0;
     });
 
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      body: Column(
+    final listPane = Column(
         children: [
           // Search Bar
           Padding(
@@ -120,6 +121,97 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                       final thread = filteredThreads[i];
                       return _chatTile(context, thread);
                     },
+                  ),
+          ),
+        ],
+      );
+
+    final listPaneWithFabs = Stack(
+      children: [
+        listPane,
+        Positioned(
+          right: 12,
+          bottom: 14,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FloatingActionButton.small(
+                heroTag: 'ai_coach',
+                backgroundColor: context.colors.questBlue,
+                elevation: 3,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  context.push('/connect/ai_coach');
+                },
+                child: const Icon(
+                  LucideIcons.sparkles,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(height: 8),
+              FloatingActionButton.small(
+                heroTag: 'new_message',
+                backgroundColor: context.colors.questBlue,
+                elevation: 3,
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  context.push('/connect/new_message');
+                },
+                child: const Icon(
+                  LucideIcons.pencil,
+                  color: Colors.white,
+                  size: 18,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+
+    final isWide = MediaQuery.of(context).size.width >= 860;
+    if (!isWide) {
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: listPaneWithFabs,
+      );
+    }
+
+    return Scaffold(
+      backgroundColor: context.colors.background,
+      body: Row(
+        children: [
+          SizedBox(width: 340, child: listPaneWithFabs),
+          VerticalDivider(width: 1, color: context.colors.border),
+          Expanded(
+            child: _selectedThreadId != null
+                ? ChatScreen(
+                    key: ValueKey(_selectedThreadId),
+                    threadId: _selectedThreadId!,
+                    recipientName: _selectedRecipientName,
+                    embedded: true,
+                  )
+                : Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: context.colors.border),
+                      ),
+                      child: Text(
+                        'Select a chat to start messaging',
+                        style: TextStyle(
+                          color: context.colors.textSecondary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
                   ),
           ),
         ],
@@ -213,7 +305,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
     return InkWell(
       onTap: () {
         HapticFeedback.lightImpact();
-        context.push('/connect/${thread.id}');
+        if (MediaQuery.of(context).size.width >= 860) { setState(() { _selectedThreadId = thread.id; _selectedRecipientName = thread.name; }); } else { context.push('/connect/${thread.id}'); }
       },
       onLongPress: () {
         HapticFeedback.mediumImpact();

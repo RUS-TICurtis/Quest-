@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -282,7 +283,7 @@ class ActiveStagesCarousel extends ConsumerWidget {
                           backgroundColor: context.colors.surface,
                           child: CircleAvatar(
                             radius: 11,
-                            backgroundImage: NetworkImage(stage.speakers[i].avatar),
+                            backgroundImage: AppAvatar.cachedImageProvider(stage.speakers[i].avatar),
                           ),
                         ),
                       ),

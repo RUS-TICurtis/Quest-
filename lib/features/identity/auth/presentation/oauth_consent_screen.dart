@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -342,7 +343,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                     radius: 24,
                     backgroundColor: colors.surface,
                     backgroundImage: details.clientLogoUrl != null
-                        ? NetworkImage(details.clientLogoUrl!)
+                        ? AppAvatar.cachedImageProvider(details.clientLogoUrl!)
                         : null,
                     child: details.clientLogoUrl == null
                         ? Icon(
@@ -406,7 +407,7 @@ class _OAuthConsentScreenState extends ConsumerState<OAuthConsentScreen> {
                     backgroundColor: colors.card,
                     backgroundImage:
                         user.avatarUrl != null && user.avatarUrl!.isNotEmpty
-                        ? NetworkImage(user.avatarUrl!)
+                        ? AppAvatar.cachedImageProvider(user.avatarUrl!)
                         : null,
                     child: user.avatarUrl == null || user.avatarUrl!.isEmpty
                         ? Text(

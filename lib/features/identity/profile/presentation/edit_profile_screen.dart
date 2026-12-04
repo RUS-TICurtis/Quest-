@@ -1,13 +1,15 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:quest/core/media/media_purpose.dart';
-import 'package:quest/core/media/media_service_gateway.dart';
+import 'package:quest/core/services/desktop_permission_helper.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/identity/profile/data/user_provider.dart';
+import 'package:quest/features/identity/profile/presentation/widgets/avatar_cropper_dialog.dart';
+import 'package:quest/features/identity/profile/presentation/widgets/avatar_source_modal.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class EditProfileScreen extends ConsumerStatefulWidget {
@@ -24,6 +26,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   late TextEditingController _bioController;
 
   bool _isLoading = false;
+  bool _removeAvatar = false;
   Uint8List? _selectedImageBytes;
 
   @override
@@ -45,17 +48,52 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   Future<void> _pickImage() async {
     HapticFeedback.lightImpact();
+    final currentAvatar = ref.read(userProvider).value?.avatarUrl;
+    final hasAvatar = _selectedImageBytes != null ||
+        (!_removeAvatar && currentAvatar != null && currentAvatar.isNotEmpty);
+    final action = await AvatarSourceModal.show(
+      context,
+      hasExistingAvatar: hasAvatar,
+    );
+    if (!mounted || action == null) return;
+    if (action == AvatarSourceAction.remove) {
+      setState(() {
+        _selectedImageBytes = null;
+        _removeAvatar = true;
+      });
+      return;
+    }
+    if (action == AvatarSourceAction.camera &&
+        DesktopPermissionHelper.isDesktop) {
+      await DesktopPermissionHelper.showPermissionDialog(
+        context,
+        type: DesktopPermissionType.camera,
+        fallbackLabel: 'Choose from Computer',
+        onFallbackAction: () => _pickWithSource(ImageSource.gallery),
+      );
+      return;
+    }
+    await _pickWithSource(
+      action == AvatarSourceAction.camera
+          ? ImageSource.camera
+          : ImageSource.gallery,
+    );
+  }
+
+  Future<void> _pickWithSource(ImageSource source) async {
     final picker = ImagePicker();
     final pickedFile = await picker.pickImage(
-      source: ImageSource.gallery,
-      maxWidth: 800,
-      maxHeight: 800,
-      imageQuality: 85,
+      source: source,
+      imageQuality: 90,
     );
     if (pickedFile != null) {
       final bytes = await pickedFile.readAsBytes();
+      if (!mounted) return;
+      final cropped = await AvatarCropperDialog.show(context, imageBytes: bytes);
+      if (!mounted || cropped == null) return;
       setState(() {
-        _selectedImageBytes = bytes;
+        _selectedImageBytes = cropped;
+        _removeAvatar = false;
       });
     }
   }
@@ -69,16 +107,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
     try {
       HapticFeedback.mediumImpact();
-      String? newAvatarUrl;
-
-      if (_selectedImageBytes != null) {
-        newAvatarUrl = await MediaServiceGateway.uploadImageBytes(
-          _selectedImageBytes!,
-          MediaPurpose.profile,
-        );
-      }
-
       final userNotifier = ref.read(userProvider.notifier);
+      if (_selectedImageBytes != null) {
+        await userNotifier.updateAvatarBytes(_selectedImageBytes!);
+      }
       final currentUser = ref.read(userProvider).value ?? UserState.initial();
 
       // Recompute initials from the new name so avatar updates immediately
@@ -97,7 +129,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         initials: newInitials,
         username: _usernameController.text.trim().replaceAll('@', ''),
         bio: _bioController.text.trim(),
-        avatarUrl: newAvatarUrl ?? currentUser.avatarUrl,
+        avatarUrl: _removeAvatar ? '' : currentUser.avatarUrl,
       );
 
       await userNotifier.updateProfile(updatedUser);
@@ -138,8 +170,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     ImageProvider? avatarImage;
     if (_selectedImageBytes != null) {
       avatarImage = MemoryImage(_selectedImageBytes!);
-    } else if (userState.avatarUrl != null && userState.avatarUrl!.isNotEmpty) {
-      avatarImage = NetworkImage(userState.avatarUrl!);
+    } else if (!_removeAvatar && userState.avatarUrl != null && userState.avatarUrl!.isNotEmpty) {
+      avatarImage = AppAvatar.cachedImageProvider(userState.avatarUrl!);
     }
 
     return Scaffold(

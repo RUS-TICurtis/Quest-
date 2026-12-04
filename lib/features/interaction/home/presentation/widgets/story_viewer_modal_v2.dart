@@ -1,4 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -68,6 +69,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
   late PageController _pageController;
   late List<_UserStoryGroup> _userGroups;
   late List<StoryController> _storyControllers;
+  late final List<List<sv.StoryItem>> _storyItemsByGroup;
   int _currentUserIndex = 0;
   int _currentStoryIndex = 0;
 
@@ -92,6 +94,10 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
 
     _userGroups = grouped.values.toList();
     _storyControllers = List.generate(_userGroups.length, (_) => StoryController());
+    _storyItemsByGroup = List.generate(
+      _userGroups.length,
+      (i) => _buildStoryItems(_userGroups[i], i),
+    );
 
     // Find which user group contains the initial story
     if (widget.initialIndex > 0 && widget.initialIndex < allStories.length) {
@@ -214,7 +220,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
         itemCount: _userGroups.length,
         itemBuilder: (context, index) {
           final group = _userGroups[index];
-          final storyItems = _buildStoryItems(group, index);
+          final storyItems = _storyItemsByGroup[index];
           
           // If we are navigating to this page, and we need to start at a specific story offset
           if (index == _currentUserIndex && _currentStoryIndex > 0) {
@@ -235,14 +241,19 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                 onStoryShow: (s, pos) {
                   final idx = storyItems.indexOf(s);
                   if (idx != -1 && mounted) {
-                    setState(() {
-                      _currentStoryIndex = idx;
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (!mounted) return;
+                      if (_currentStoryIndex != idx) {
+                        setState(() {
+                          _currentStoryIndex = idx;
+                        });
+                      }
+                      if (idx < group.stories.length) {
+                        ref
+                            .read(sp.storiesProvider.notifier)
+                            .markAsSeen(group.stories[idx].id);
+                      }
                     });
-                    if (idx < group.stories.length) {
-                      ref
-                          .read(sp.storiesProvider.notifier)
-                          .markAsSeen(group.stories[idx].id);
-                    }
                   }
                 },
                 onComplete: _onStoryComplete,
@@ -643,34 +654,95 @@ class _StoryLocalVideoPlayer extends StatefulWidget {
 
 class _StoryLocalVideoPlayerState extends State<_StoryLocalVideoPlayer> {
   VideoPlayerController? _videoController;
+  StreamSubscription<PlaybackState>? _playbackSub;
   bool _isInitialized = false;
+  bool _isAutoPaused = true;
+  bool _userPaused = false;
+  bool _completedNotified = false;
 
   @override
   void initState() {
     super.initState();
+    widget.controller.pause();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_isInitialized) {
+        _isAutoPaused = true;
+        widget.controller.pause();
+      }
+    });
+    _playbackSub = widget.controller.playbackNotifier.listen((state) {
+      final vc = _videoController;
+      if (state == PlaybackState.pause) {
+        if (!_isAutoPaused) {
+          _userPaused = true;
+        }
+        if (vc != null && _isInitialized) {
+          vc.pause();
+        }
+      } else if (state == PlaybackState.play) {
+        if (!_isAutoPaused) {
+          _userPaused = false;
+        }
+        if (vc != null && _isInitialized && !_isAutoPaused && !_userPaused) {
+          vc.play();
+        }
+      }
+    });
     _initPlayer();
+  }
+
+  void _onVideoTick() {
+    final vc = _videoController;
+    if (vc == null || !mounted || !_isInitialized) return;
+    final value = vc.value;
+    if (!_completedNotified &&
+        value.duration > Duration.zero &&
+        value.position >= value.duration &&
+        !value.isPlaying) {
+      _completedNotified = true;
+      widget.controller.next();
+    }
   }
 
   Future<void> _initPlayer() async {
     try {
       final file = File(widget.filePath);
       if (await file.exists()) {
-        _videoController = VideoPlayerController.file(file);
-        await _videoController!.initialize();
-        await _videoController!.play();
-        if (mounted) {
-          setState(() {
-            _isInitialized = true;
-          });
+        final controller = VideoPlayerController.file(file);
+        _videoController = controller;
+        await controller.initialize();
+        if (!mounted) {
+          await controller.dispose();
+          return;
         }
+        await controller.setLooping(false);
+        controller.addListener(_onVideoTick);
+        _isInitialized = true;
+        _isAutoPaused = false;
+        if (!_userPaused) {
+          await controller.play();
+          widget.controller.play();
+        }
+        if (mounted) {
+          setState(() {});
+        }
+      } else {
+        _isAutoPaused = false;
+        widget.controller.play();
       }
     } catch (e) {
       debugPrint('[StoryViewer] Local video init error: $e');
+      _isAutoPaused = false;
+      if (mounted) {
+        widget.controller.play();
+      }
     }
   }
 
   @override
   void dispose() {
+    _playbackSub?.cancel();
+    _videoController?.removeListener(_onVideoTick);
     _videoController?.dispose();
     super.dispose();
   }

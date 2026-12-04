@@ -1,10 +1,15 @@
 import 'dart:async';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'package:quest/core/media/media_purpose.dart';
+import 'package:quest/core/media/media_service_gateway.dart';
 import 'package:quest/features/identity/auth/data/auth_provider.dart';
+import 'package:quest/features/identity/profile/data/pending_avatar_storage.dart';
 import 'package:quest/features/identity/profile/data/user_repository.dart';
 import 'package:quest/core/storage/local_storage_service.dart';
+import 'package:quest/core/widgets/app_avatar.dart';
 
 class QuestItem {
   final String id;
@@ -230,9 +235,15 @@ class UserState {
 
 class UserNotifier extends AsyncNotifier<UserState> {
   late UserRepository _repository;
+  bool _isSyncingAvatar = false;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySub;
 
   @override
   FutureOr<UserState> build() {
+    ref.onDispose(() {
+      _connectivitySub?.cancel();
+      _connectivitySub = null;
+    });
     _repository = ref.watch(userRepositoryProvider);
     // Watch authProvider so the user profile re-fetches when authentication state changes
     final authState = ref.watch(authProvider);
@@ -279,6 +290,9 @@ class UserNotifier extends AsyncNotifier<UserState> {
       // Return cached user snapshot synchronously so GoRouter can route to /home
       // on the very first frame without buffering on the splash screen.
       unawaited(_refreshUserInBackground(userId, cachedUser));
+      if (localStorage.getPendingAvatarPath()?.isNotEmpty ?? false) {
+        unawaited(syncPendingAvatar());
+      }
       return cachedUser;
     }
 
@@ -329,9 +343,13 @@ class UserNotifier extends AsyncNotifier<UserState> {
 
   Future<void> _refreshUserInBackground(String userId, UserState cachedUser) async {
     try {
-      final fresh = await _repository.getUser(userId);
+      var fresh = await _repository.getUser(userId);
+      final localStorage = ref.read(localStorageServiceProvider);
+      final pendingPath = localStorage.getPendingAvatarPath();
+      if (pendingPath != null && pendingPath.isNotEmpty) {
+        fresh = fresh.copyWith(avatarUrl: pendingPath);
+      }
       if (userId.isNotEmpty && fresh.onboardingCompleted) {
-        final localStorage = ref.read(localStorageServiceProvider);
         await localStorage.saveProfile(
           userId: userId,
           name: fresh.name,
@@ -343,7 +361,16 @@ class UserNotifier extends AsyncNotifier<UserState> {
           onboardingCompleted: fresh.onboardingCompleted,
         );
       }
+      final oldAvatar = state.value?.avatarUrl;
       state = AsyncData(fresh);
+      if (oldAvatar != null &&
+          oldAvatar.isNotEmpty &&
+          oldAvatar != fresh.avatarUrl) {
+        unawaited(AppAvatar.evictAvatarCache(oldAvatar));
+      }
+      if (pendingPath != null && pendingPath.isNotEmpty) {
+        unawaited(syncPendingAvatar());
+      }
     } catch (e) {
       debugPrint('[UserProvider] Background sync note (cache retained): $e');
     }
@@ -362,6 +389,12 @@ class UserNotifier extends AsyncNotifier<UserState> {
       rethrow;
     }
 
+    if (previous?.avatarUrl != null &&
+        previous!.avatarUrl!.isNotEmpty &&
+        previous.avatarUrl != newState.avatarUrl) {
+      await AppAvatar.evictAvatarCache(previous.avatarUrl);
+    }
+
     final localStorage = ref.read(localStorageServiceProvider);
     final currentUserId = ref.read(authProvider).user?.id;
     await localStorage.saveProfile(
@@ -377,6 +410,116 @@ class UserNotifier extends AsyncNotifier<UserState> {
 
   Future<void> updateProfile(UserState newState) async {
     await _updateState(newState);
+  }
+
+  /// Reflects cropped avatar bytes immediately in local state & disk cache
+  /// (even offline), then uploads and syncs to the backend & other users.
+  Future<void> updateAvatarBytes(Uint8List bytes) async {
+    final current = state.value ?? UserState.initial();
+    final localStorage = ref.read(localStorageServiceProvider);
+    final currentUserId = ref.read(authProvider).user?.id;
+    final previousAvatar = current.avatarUrl;
+    final previousPending = localStorage.getPendingAvatarPath();
+
+    final localPath = await savePendingAvatarBytes(bytes);
+    if (localPath == null) {
+      // Web fallback: upload directly
+      final uploadedUrl = await MediaServiceGateway.uploadImageBytes(
+        bytes,
+        MediaPurpose.profile,
+      );
+      await _updateState(current.copyWith(avatarUrl: uploadedUrl));
+      return;
+    }
+
+    await AppAvatar.evictAvatarCache(previousAvatar);
+    if (previousPending != null &&
+        previousPending.isNotEmpty &&
+        previousPending != localPath) {
+      await deletePendingAvatarFile(previousPending);
+    }
+
+    final optimistic = current.copyWith(avatarUrl: localPath);
+    state = AsyncData(optimistic);
+    await localStorage.setPendingAvatarPath(localPath);
+    await localStorage.saveProfile(
+      userId: currentUserId,
+      name: optimistic.name,
+      avatarUrl: localPath,
+      xp: optimistic.currentXp,
+      level: optimistic.level,
+      username: optimistic.username,
+      bio: optimistic.bio,
+      onboardingCompleted: optimistic.onboardingCompleted,
+    );
+
+    unawaited(syncPendingAvatar());
+  }
+
+  /// Uploads any locally queued avatar file to cloud storage and updates the
+  /// backend profile so other users see the new avatar once online.
+  Future<void> syncPendingAvatar() async {
+    if (_isSyncingAvatar) return;
+    final localStorage = ref.read(localStorageServiceProvider);
+    final pendingPath = localStorage.getPendingAvatarPath();
+    if (pendingPath == null || pendingPath.isEmpty) return;
+
+    _isSyncingAvatar = true;
+    try {
+      final bytes = await readPendingAvatarBytes(pendingPath);
+      if (bytes == null || bytes.isEmpty) {
+        await localStorage.setPendingAvatarPath(null);
+        return;
+      }
+
+      final uploadedUrl = await MediaServiceGateway.uploadImageBytes(
+        bytes,
+        MediaPurpose.profile,
+      );
+      if (uploadedUrl == null || uploadedUrl.isEmpty) {
+        _ensureConnectivityRetry();
+        return;
+      }
+
+      final latest = state.value ?? UserState.initial();
+      final synced = latest.copyWith(avatarUrl: uploadedUrl);
+      await _repository.updateUser(synced);
+
+      await localStorage.setPendingAvatarPath(null);
+      state = AsyncData(synced);
+
+      final currentUserId = ref.read(authProvider).user?.id;
+      await localStorage.saveProfile(
+        userId: currentUserId,
+        name: synced.name,
+        avatarUrl: uploadedUrl,
+        xp: synced.currentXp,
+        level: synced.level,
+        username: synced.username,
+        bio: synced.bio,
+        onboardingCompleted: synced.onboardingCompleted,
+      );
+
+      await AppAvatar.evictAvatarCache(pendingPath);
+      await deletePendingAvatarFile(pendingPath);
+      await _connectivitySub?.cancel();
+      _connectivitySub = null;
+    } catch (e) {
+      debugPrint('[UserProvider] Pending avatar sync deferred (offline): $e');
+      _ensureConnectivityRetry();
+    } finally {
+      _isSyncingAvatar = false;
+    }
+  }
+
+  void _ensureConnectivityRetry() {
+    if (_connectivitySub != null) return;
+    _connectivitySub = Connectivity().onConnectivityChanged.listen((results) {
+      final hasNetwork = results.any((r) => r != ConnectivityResult.none);
+      if (hasNetwork) {
+        unawaited(syncPendingAvatar());
+      }
+    });
   }
 
   Future<void> addXp(int amount) async {

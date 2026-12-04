@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -169,7 +170,7 @@ class RadarBeaconCard extends StatelessWidget {
                           child: CircleAvatar(
                             radius: 12,
                             backgroundImage:
-                                NetworkImage(beacon.attendeeAvatars[i]),
+                                AppAvatar.cachedImageProvider(beacon.attendeeAvatars[i]),
                           ),
                         ),
                       ),

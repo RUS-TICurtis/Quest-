@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -40,7 +41,7 @@ class MessageYourselfCard extends StatelessWidget {
         leading: (avatarUrl != null && avatarUrl!.isNotEmpty)
             ? CircleAvatar(
                 radius: 20,
-                backgroundImage: NetworkImage(avatarUrl!),
+                backgroundImage: AppAvatar.cachedImageProvider(avatarUrl!),
               )
             : Container(
                 width: 40,

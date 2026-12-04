@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -62,7 +63,7 @@ class ContactItemTile extends StatelessWidget {
           radius: 22,
           backgroundColor: avatarBgColor,
           backgroundImage: (avatarUrl != null && avatarUrl!.isNotEmpty)
-              ? NetworkImage(avatarUrl!)
+              ? AppAvatar.cachedImageProvider(avatarUrl!)
               : null,
           child: (avatarUrl == null || avatarUrl!.isEmpty)
               ? Text(

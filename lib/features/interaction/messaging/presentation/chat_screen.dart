@@ -42,6 +42,7 @@ class ChatScreen extends ConsumerStatefulWidget {
   final String? contextId;
   final String? contextType;
   final String? recipientName;
+  final bool embedded;
 
   const ChatScreen({
     super.key,
@@ -50,6 +51,7 @@ class ChatScreen extends ConsumerStatefulWidget {
     this.contextId,
     this.contextType,
     this.recipientName,
+    this.embedded = false,
   });
 
   @override
@@ -98,7 +100,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _onScrollPagination() {
     if (_isLoadingOlder || !_hasMoreOlder || !_scrollController.hasClients) return;
-    if (_scrollController.position.pixels <= 80) {
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 80) {
       _loadOlderMessages();
     }
   }
@@ -233,7 +236,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     Future.delayed(const Duration(milliseconds: 150), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent + 120,
+          0.0,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );
@@ -669,6 +672,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       thread: thread,
       isAi: isAi,
       isPeerTyping: isPeerTyping,
+      embedded: widget.embedded,
       isSearching: _isSearching,
       searchController: _searchController,
       searchQuery: _searchQuery,
@@ -837,9 +841,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return ListView.builder(
       controller: _scrollController,
+      reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       itemCount: messages.length,
-      itemBuilder: (context, i) {
+      itemBuilder: (context, index) {
+        final i = messages.length - 1 - index;
         final msg = messages[i];
         final groupPos = positions[i];
         final isAi = thread.isAiGuide;
@@ -872,7 +878,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (showDateChip) DateSeparatorChip(text: dateLabel),
-            _buildTelegramBubble(msg, groupPos, isAi),
+            GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => _showMessageContextMenu(msg),
+              child: _buildTelegramBubble(msg, groupPos, isAi),
+            ),
           ],
         );
       },
@@ -927,6 +937,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ? msg.voiceDurationSeconds
                 : 10,
             isMe: msg.isMe,
+            mediaUrl: msg.mediaUrl,
           ),
         ),
       );
@@ -1061,9 +1072,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onSend: _sendMessage,
       onAttachmentPressed: _openAttachmentSheet,
       onToggleEmoji: _toggleEmojiPicker,
-      onVoiceNoteRecorded: (seconds) => ref.read(chatProvider.notifier).sendVoiceNote(
+      onVoiceNoteRecorded: (seconds, filePath) => ref.read(chatProvider.notifier).sendVoiceNote(
         _activeThreadId,
         durationSeconds: seconds,
+        filePath: filePath,
       ),
       emojiPickerVisible: _showEmojiPicker,
       isBusy: _isUploadingMedia,

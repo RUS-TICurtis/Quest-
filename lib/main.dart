@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player_media_kit/video_player_media_kit.dart';
 import 'app.dart';
 import 'core/env/env.dart';
 import 'core/services/app_notification_service.dart';
@@ -11,6 +12,12 @@ import 'core/storage/local_database_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  VideoPlayerMediaKit.ensureInitialized(
+    windows: true,
+    linux: true,
+    macOS: true,
+  );
 
   await Env.init();
 

@@ -1,12 +1,14 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:camera/camera.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:quest/core/services/desktop_permission_helper.dart';
 import 'package:quest/core/theme/app_colors.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/interaction/create/data/models/create_submission_payload.dart';
@@ -136,6 +138,19 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   }
 
   Future<void> _initCameraWithIndex(int cameraIndex) async {
+    if (!kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.windows ||
+            defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.macOS)) {
+      if (!mounted) return;
+      setState(() {
+        _isCameraInitialized = false;
+        _cameraErrorMessage =
+            'Desktop Studio — pick a photo or video from your computer, or switch to Post.';
+      });
+      return;
+    }
+
     setState(() {
       _cameraErrorMessage = null;
     });
@@ -156,7 +171,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       // Dispose existing controller if reinitializing
       await _cameraController?.dispose();
 
-      CameraController controller;
+      CameraController? controller;
       try {
         controller = CameraController(
           _cameras![_selectedCameraIndex],
@@ -168,6 +183,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
         debugPrint(
           '[CreateScreen] Primary camera init notice ($firstErr), attempting medium preset fallback…',
         );
+        try {
+          await controller?.dispose();
+        } catch (_) {}
         controller = CameraController(
           _cameras![_selectedCameraIndex],
           ResolutionPreset.medium,
@@ -226,6 +244,17 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
   }
 
   Future<void> _switchCamera() async {
+    if (_isRecording) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Stop recording before flipping the camera.'),
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+      return;
+    }
     if (_cameras == null || _cameras!.length < 2) return;
     HapticFeedback.lightImpact();
     final nextIndex = (_selectedCameraIndex + 1) % _cameras!.length;
@@ -390,17 +419,22 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     setState(() {
       _selectedOptionIndex = index;
       if (index == 2) {
-        _maxRecordingSeconds = 15;
+        if (!const [15, 30, 45, 60].contains(_maxRecordingSeconds)) {
+          _maxRecordingSeconds = 15;
+        }
       } else if (index == 3) {
-        _maxRecordingSeconds = 60;
+        _maxRecordingSeconds = 0; // Unlimited for Video mode
       }
     });
   }
 
   void _toggleDuration() {
     HapticFeedback.selectionClick();
+    const options = [15, 30, 45, 60];
+    final currentIdx = options.indexOf(_maxRecordingSeconds);
+    final nextIdx = currentIdx == -1 ? 0 : (currentIdx + 1) % options.length;
     setState(() {
-      _maxRecordingSeconds = _maxRecordingSeconds == 15 ? 60 : 15;
+      _maxRecordingSeconds = options[nextIdx];
     });
   }
 
@@ -484,7 +518,8 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       setState(() {
         _recordingDurationSeconds++;
       });
-      if (_recordingDurationSeconds >= _maxRecordingSeconds) {
+      if (_maxRecordingSeconds > 0 &&
+          _recordingDurationSeconds >= _maxRecordingSeconds) {
         _stopVideoRecording();
       }
     });
@@ -596,7 +631,11 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      context.go('/feed');
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/home');
+      }
     }
   }
 
@@ -663,7 +702,9 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
             onDismiss: _handleDismiss,
             isRecording: _isRecording,
             recordingText:
-                'REC ${_formatDuration(_recordingDurationSeconds)} / ${_formatDuration(_maxRecordingSeconds)}',
+                _maxRecordingSeconds > 0
+                    ? 'REC ${_formatDuration(_recordingDurationSeconds)} / ${_formatDuration(_maxRecordingSeconds)}'
+                    : 'REC ${_formatDuration(_recordingDurationSeconds)}',
             selectedSoundTitle: _selectedSoundTitle,
             onShowSoundPicker: _showSoundPickerSheet,
           ),
@@ -694,12 +735,14 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
               ),
             ),
 
-          // 5. Bottom Controls Area (Shutter Row + Mode Selector Tabs)
+          // 5. Bottom Controls Area (Mode Selector Tabs above Shutter Row)
           Positioned(
             left: 0,
             right: 0,
-            bottom: 24,
-            child: Builder(
+            bottom: 8,
+            child: SafeArea(
+              top: false,
+              child: Builder(
               builder: (context) {
                 // Determine differentiated shutter color by capture mode
                 final Color shutterColor;
@@ -722,6 +765,56 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Mode Selector Bar (Post | Photo | Short | Video) above Shutter Row
+                    Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.15),
+                          width: 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(_options.length, (index) {
+                          final isSelected = index == _selectedOptionIndex;
+                          return GestureDetector(
+                            onTap: () => _onOptionSelected(index),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              curve: Curves.easeOutCubic,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isSelected
+                                    ? Colors.white.withValues(alpha: 0.22)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Text(
+                                _options[index],
+                                style: TextStyle(
+                                  color: isSelected
+                                      ? Colors.white
+                                      : Colors.white60,
+                                  fontWeight: isSelected
+                                      ? FontWeight.bold
+                                      : FontWeight.w500,
+                                  fontSize: 13,
+                                  letterSpacing: 0.2,
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
                     // Strictly Centered Shutter Row: [Gallery 72px] --- [Shutter Button Expanded] --- [Flip/Balance 72px]
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -899,60 +992,10 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
                         ],
                       ),
                     ),
-                    const SizedBox(height: 22),
-
-                    // Mode Selector Bar (Video | Short | Live | Post) - completely non-overlapping!
-                    Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.45),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: List.generate(_options.length, (index) {
-                          final isSelected = index == _selectedOptionIndex;
-                          return GestureDetector(
-                            onTap: () => _onOptionSelected(index),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              curve: Curves.easeOutCubic,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? Colors.white.withValues(alpha: 0.22)
-                                    : Colors.transparent,
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                              child: Text(
-                                _options[index],
-                                style: TextStyle(
-                                  color: isSelected
-                                      ? Colors.white
-                                      : Colors.white60,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  fontSize: 13,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ),
                   ],
                 );
               },
+            ),
             ),
           ),
         ],
@@ -965,7 +1008,18 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
       cameraErrorMessage: _cameraErrorMessage,
       isCameraInitialized: _isCameraInitialized,
       cameraController: _cameraController,
-      onRetryCamera: () => _initCameraWithIndex(_selectedCameraIndex),
+      onRetryCamera: () {
+        if (DesktopPermissionHelper.isDesktop) {
+          DesktopPermissionHelper.showPermissionDialog(
+            context,
+            type: DesktopPermissionType.camera,
+            fallbackLabel: 'Open Gallery',
+            onFallbackAction: _pickFromGallery,
+          );
+        } else {
+          _initCameraWithIndex(_selectedCameraIndex);
+        }
+      },
       onOpenGallery: _pickFromGallery,
       targetRatio: _aspectRatios[_selectedAspectRatioIndex].ratio,
       showFocusReticle: _showFocusReticle,

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/core/network/network_info.dart';
+import 'package:quest/core/services/app_notification_service.dart';
 import 'package:quest/core/storage/local_database_service.dart';
 import 'package:quest/core/storage/models/local_chat_room.dart';
 import 'package:quest/core/storage/models/local_chat_message.dart';
@@ -85,12 +87,11 @@ class SupabaseChatRepository implements ChatRepository {
             schema: 'public',
             table: 'chat_messages',
             callback: (payload) {
-              final eventRoomId = (payload.newRecord['roomId'] ??
-                      payload.oldRecord['roomId'])
-                  ?.toString();
-              if (eventRoomId != null && eventRoomId == _activeRoomId) {
-                // Active room is handled instantaneously by _roomChannel
-                return;
+              if (payload.eventType == PostgresChangeEvent.insert) {
+                _notifyIncomingChatIfNeeded(
+                  payload.newRecord,
+                  currentUserId: userId,
+                );
               }
               _syncDebounce?.cancel();
               _syncDebounce = Timer(
@@ -626,8 +627,34 @@ class SupabaseChatRepository implements ChatRepository {
 
   Future<void> _syncOutbox(String userId) async {
     if (_isSyncingOutbox) return;
+    // Clear any legacy local-only ai_coach messages mistakenly marked pending
+    final staleAiCoach = _localDb.chatMessagesBox.values
+        .where((m) => m.isPending && m.roomId == 'ai_coach')
+        .toList();
+    for (final m in staleAiCoach) {
+      await _localDb.chatMessagesBox.put(
+        m.messageId,
+        LocalChatMessage(
+          messageId: m.messageId,
+          roomId: m.roomId,
+          text: m.text,
+          senderId: m.senderId,
+          createdAt: m.createdAt,
+          type: m.type,
+          isPending: false,
+          mediaUrl: m.mediaUrl,
+          fileName: m.fileName,
+          fileSize: m.fileSize,
+          linkTitle: m.linkTitle,
+          linkSubtitle: m.linkSubtitle,
+          linkTargetRoute: m.linkTargetRoute,
+          metadataJson: m.metadataJson,
+        ),
+      );
+    }
+
     final pendingMessages = _localDb.chatMessagesBox.values
-        .where((m) => m.isPending && m.senderId == userId)
+        .where((m) => m.isPending && m.senderId == userId && m.roomId != 'ai_coach')
         .toList();
     if (pendingMessages.isEmpty) return;
 
@@ -732,7 +759,7 @@ class SupabaseChatRepository implements ChatRepository {
       senderId: userId,
       createdAt: now.toIso8601String(),
       type: type.toString().split('.').last,
-      isPending: userId != 'me',
+      isPending: userId != 'me' && threadId != 'ai_coach',
       mediaUrl: mediaUrl,
       fileName: fileName,
       fileSize: fileSize,
@@ -864,6 +891,7 @@ class SupabaseChatRepository implements ChatRepository {
   }
 
   Future<void> _handleCortexInteraction(String userPrompt, String userId) async {
+    _typingController.add({'ai_coach': true});
     try {
       final history = _localDb.chatMessagesBox.values
           .where((m) => m.roomId == 'ai_coach')
@@ -928,13 +956,15 @@ class SupabaseChatRepository implements ChatRepository {
       _notifyLocalChange(userId);
     } catch (e) {
       debugPrint('[ChatRepository] Cortex interaction error: $e');
+    } finally {
+      _typingController.add({'ai_coach': false});
     }
   }
 
   @override
   Future<String> getOrCreateRoomForUser(String otherUserId) async {
     final currentUserId = _supabase.auth.currentUser?.id;
-    if (currentUserId == null || otherUserId.isEmpty) {
+    if (currentUserId == null || otherUserId.isEmpty || otherUserId == 'ai_coach') {
       return otherUserId;
     }
 
@@ -1346,15 +1376,39 @@ class SupabaseChatRepository implements ChatRepository {
   }
 
   @override
-  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5}) async {
+  @override
+  Future<void> sendVoiceNote(
+    String threadId, {
+    int durationSeconds = 5,
+    String? filePath,
+  }) async {
     final safeSeconds = durationSeconds < 1 ? 1 : durationSeconds;
     final mins = safeSeconds ~/ 60;
     final secs = (safeSeconds % 60).toString().padLeft(2, '0');
     final formatted = '$mins:$secs';
+
+    String? resolvedMediaUrl = filePath;
+    if (filePath != null && filePath.isNotEmpty && !kIsWeb) {
+      try {
+        final file = File(filePath);
+        if (await file.exists()) {
+          final userId = _supabase.auth.currentUser?.id ?? 'anon';
+          final storagePath =
+              'voice_notes/${userId}_${DateTime.now().millisecondsSinceEpoch}.m4a';
+          await _supabase.storage.from('chat-media').upload(storagePath, file);
+          resolvedMediaUrl =
+              _supabase.storage.from('chat-media').getPublicUrl(storagePath);
+        }
+      } catch (e) {
+        debugPrint('[ChatRepository] Voice note upload notice: $e');
+      }
+    }
+
     await sendMessage(
       threadId: threadId,
       text: 'Voice note ($formatted)',
       type: MessageType.voiceNote,
+      mediaUrl: resolvedMediaUrl,
       voiceDurationSeconds: safeSeconds,
       audioDuration: formatted,
     );
@@ -1677,6 +1731,51 @@ class SupabaseChatRepository implements ChatRepository {
       } catch (_) {}
     }
   }
+  void _notifyIncomingChatIfNeeded(
+    Map<String, dynamic> row, {
+    required String currentUserId,
+  }) {
+    final roomId = row['roomId']?.toString();
+    final senderId = row['senderId']?.toString();
+    if (roomId == null || senderId == null || senderId == currentUserId) {
+      return;
+    }
+    if (roomId == _activeRoomId) return;
+
+    final mutedIds = _localStorage.getMutedThreadIds();
+    if (mutedIds.contains(roomId)) return;
+
+    final room = _localDb.chatRoomsBox.get(roomId);
+    final profile = _localDb.getCachedProfile(senderId);
+    final senderName = (profile != null && profile.name.trim().isNotEmpty)
+        ? profile.name.trim()
+        : (room != null && room.name.trim().isNotEmpty
+            ? room.name.trim()
+            : 'New Message');
+
+    final type = row['type']?.toString() ?? 'text';
+    final rawText = (row['text']?.toString() ?? '').trim();
+    final preview = rawText.isNotEmpty
+        ? rawText
+        : (type == 'image'
+            ? 'Sent a photo'
+            : type == 'video'
+                ? 'Sent a video'
+                : type == 'voiceNote' || type == 'voice'
+                    ? 'Sent a voice note'
+                    : type == 'poll'
+                        ? 'Created a poll'
+                        : 'Sent a message');
+
+    unawaited(
+      AppNotificationService().showChatMessage(
+        roomId: roomId,
+        senderName: senderName,
+        preview: preview,
+      ),
+    );
+  }
+
   @override
   Future<void> openRoom(String roomId) async {
     final userId = _supabase.auth.currentUser?.id;
@@ -1684,6 +1783,7 @@ class SupabaseChatRepository implements ChatRepository {
 
     _activeRoomId = roomId;
     await markThreadRead(roomId);
+    unawaited(AppNotificationService().cancelChatNotification(roomId));
 
     _roomChannel?.unsubscribe();
     final isUuid = RegExp(

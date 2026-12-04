@@ -1,3 +1,4 @@
+import 'package:quest/core/widgets/app_avatar.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -111,7 +112,7 @@ class _EventsScreenState extends ConsumerState<EventsScreen> {
                   decoration: BoxDecoration(
                     color: context.colors.card,
                     image: DecorationImage(
-                      image: NetworkImage(event.imageUrl),
+                      image: AppAvatar.cachedImageProvider(event.imageUrl),
                       fit: BoxFit.cover,
                       colorFilter: ColorFilter.mode(
                         Colors.black.withValues(alpha: 0.5), // darken the image
