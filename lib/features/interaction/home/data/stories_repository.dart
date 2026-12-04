@@ -9,6 +9,7 @@ abstract class StoriesRepository {
   List<StoryItem> getCachedStories();
   Future<List<StoryItem>> getStories();
   Future<StoryItem> addStory(StoryItem story);
+  Future<StoryItem> cacheSenderStoryLocally(StoryItem story, String sourcePath);
   Future<void> deleteStory(String storyId);
   Future<void> markAsSeen(String storyId);
 }
@@ -34,6 +35,7 @@ class SupabaseStoriesRepository implements StoriesRepository {
       content: c.mediaUrl,
       videoUrl: c.mediaUrl,
       muxPlaybackId: c.muxPlaybackId,
+      localMediaPath: c.localMediaPath,
       isMe: _client.auth.currentUser?.id == c.userId,
     )).toList();
   }
@@ -103,6 +105,12 @@ class SupabaseStoriesRepository implements StoriesRepository {
                 s.createdAt == null ||
                 now.difference(s.createdAt!).inHours < 24,
           )
+          .map((s) {
+            final existingLocal = _localDb.storyBox.get(s.id)?.localMediaPath;
+            return existingLocal != null
+                ? s.copyWith(localMediaPath: existingLocal)
+                : s;
+          })
           .toList();
 
       final cachedStories = fresh.map((s) => CachedStory(
@@ -118,6 +126,7 @@ class SupabaseStoriesRepository implements StoriesRepository {
         createdAt: s.createdAt ?? DateTime.now(),
         expiresAt: (s.createdAt ?? DateTime.now()).add(const Duration(hours: 24)),
         cachedAt: DateTime.now(),
+        localMediaPath: s.localMediaPath,
       )).toList();
 
       await _localDb.cacheStories(cachedStories);
@@ -125,6 +134,40 @@ class SupabaseStoriesRepository implements StoriesRepository {
     }
 
     return localStories;
+  }
+
+  @override
+  Future<StoryItem> cacheSenderStoryLocally(
+    StoryItem story,
+    String sourcePath,
+  ) async {
+    final currentUserId = _client.auth.currentUser?.id;
+    final managedPath = await _localDb.persistSenderStoryMedia(
+      story.id,
+      sourcePath,
+    );
+    final updated = managedPath != null
+        ? story.copyWith(localMediaPath: managedPath)
+        : story;
+    final created = updated.createdAt ?? DateTime.now();
+    await _localDb.cacheStories([
+      CachedStory(
+        storyId: updated.id,
+        authorName: updated.authorName,
+        communityName: updated.communityName,
+        caption: updated.caption,
+        authorAvatar: updated.authorAvatar,
+        mediaUrl: updated.content ?? updated.videoUrl,
+        muxPlaybackId: updated.muxPlaybackId,
+        userId: currentUserId,
+        isSeen: updated.isSeen,
+        createdAt: created,
+        expiresAt: created.add(const Duration(hours: 24)),
+        cachedAt: DateTime.now(),
+        localMediaPath: managedPath,
+      ),
+    ]);
+    return updated;
   }
 
   @override

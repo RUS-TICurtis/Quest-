@@ -20,6 +20,7 @@ class CachedStory extends HiveObject {
   DateTime createdAt;
   DateTime expiresAt;
   DateTime cachedAt;
+  String? localMediaPath;
 
   CachedStory({
     required this.storyId,
@@ -34,6 +35,7 @@ class CachedStory extends HiveObject {
     required this.createdAt,
     required this.expiresAt,
     required this.cachedAt,
+    this.localMediaPath,
   });
 
   bool get isExpired => DateTime.now().isAfter(expiresAt);
@@ -82,6 +84,9 @@ class CachedStoryAdapter extends TypeAdapter<CachedStory> {
       createdAt: DateTime.fromMillisecondsSinceEpoch(reader.readInt()),
       expiresAt: DateTime.fromMillisecondsSinceEpoch(reader.readInt()),
       cachedAt: DateTime.fromMillisecondsSinceEpoch(reader.readInt()),
+      localMediaPath: reader.availableBytes > 0
+          ? (reader.readBool() ? reader.readString() : null)
+          : null,
     );
   }
 
@@ -105,5 +110,7 @@ class CachedStoryAdapter extends TypeAdapter<CachedStory> {
     writer.writeInt(obj.createdAt.millisecondsSinceEpoch);
     writer.writeInt(obj.expiresAt.millisecondsSinceEpoch);
     writer.writeInt(obj.cachedAt.millisecondsSinceEpoch);
+    writer.writeBool(obj.localMediaPath != null);
+    if (obj.localMediaPath != null) writer.writeString(obj.localMediaPath!);
   }
 }

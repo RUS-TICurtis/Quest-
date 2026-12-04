@@ -673,9 +673,20 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
                                   final newStory = StoryItem.fromJson(
                                     enrichedJson,
                                   );
-                                  ref
-                                      .read(storiesProvider.notifier)
-                                      .addStoryLocally(newStory);
+                                  if (_effectiveMediaPath != null &&
+                                      _effectiveMediaPath!.isNotEmpty &&
+                                      !_effectiveMediaPath!.startsWith('http')) {
+                                    await ref
+                                        .read(storiesProvider.notifier)
+                                        .cacheSenderStoryLocally(
+                                          newStory,
+                                          _effectiveMediaPath!,
+                                        );
+                                  } else {
+                                    ref
+                                        .read(storiesProvider.notifier)
+                                        .addStoryLocally(newStory);
+                                  }
                                 } catch (_) {}
                               }
                             }

@@ -23,6 +23,7 @@ class StoryItem {
   final bool isSpoiler;
   final String? muxPlaybackId;
   final String? videoUrl;
+  final String? localMediaPath;
   final bool isMe;
   final int viewsCount;
 
@@ -43,6 +44,7 @@ class StoryItem {
     this.isSpoiler = false,
     this.muxPlaybackId,
     this.videoUrl,
+    this.localMediaPath,
     this.isMe = false,
     this.viewsCount = 0,
   });
@@ -64,6 +66,7 @@ class StoryItem {
     bool? isSpoiler,
     String? muxPlaybackId,
     String? videoUrl,
+    String? localMediaPath,
     bool? isMe,
     int? viewsCount,
   }) {
@@ -84,6 +87,7 @@ class StoryItem {
       isSpoiler: isSpoiler ?? this.isSpoiler,
       muxPlaybackId: muxPlaybackId ?? this.muxPlaybackId,
       videoUrl: videoUrl ?? this.videoUrl,
+      localMediaPath: localMediaPath ?? this.localMediaPath,
       isMe: isMe ?? this.isMe,
       viewsCount: viewsCount ?? this.viewsCount,
     );
@@ -237,6 +241,16 @@ class StoriesNotifier extends AsyncNotifier<List<StoryItem>> {
       newStory,
       ...currentList.where((s) => s.id != newStory.id),
     ]);
+  }
+
+  /// Persists the sender's uploaded story media locally for 24h so they
+  /// never need to re-download their own story.
+  Future<void> cacheSenderStoryLocally(
+    StoryItem story,
+    String sourcePath,
+  ) async {
+    final saved = await _repository.cacheSenderStoryLocally(story, sourcePath);
+    addStoryLocally(saved);
   }
 
   Future<void> deleteStory(String storyId) async {

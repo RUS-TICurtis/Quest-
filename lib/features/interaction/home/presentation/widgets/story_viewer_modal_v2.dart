@@ -128,7 +128,12 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
 
   List<sv.StoryItem> _buildStoryItems(_UserStoryGroup group, int groupIndex) {
     return group.stories.map((s) {
-      final rawMedia = s.videoUrl ?? s.content ?? '';
+      final hasLocalCopy = s.localMediaPath != null &&
+          s.localMediaPath!.isNotEmpty &&
+          File(s.localMediaPath!).existsSync();
+      final rawMedia = hasLocalCopy
+          ? s.localMediaPath!
+          : (s.videoUrl ?? s.content ?? '');
       final hasPlaybackId = s.muxPlaybackId != null && s.muxPlaybackId!.isNotEmpty;
       final isLocal = rawMedia.isNotEmpty &&
           (!rawMedia.startsWith('http://') && !rawMedia.startsWith('https://'));

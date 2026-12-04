@@ -1,5 +1,8 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_flutter/hive_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:quest/core/storage/models/local_chat_room.dart';
 import 'package:quest/core/storage/models/local_chat_message.dart';
 import 'package:quest/core/storage/models/cached_feed_video.dart';
@@ -163,22 +166,70 @@ class LocalDatabaseService {
     }
   }
 
-  /// Removes a story from the cache by its ID.
+  /// Copies the sender's uploaded story file to a managed `story_media` folder
+  /// so they never have to re-download their own story within its 24h TTL.
+  Future<String?> persistSenderStoryMedia(
+    String storyId,
+    String sourcePath,
+  ) async {
+    if (kIsWeb || sourcePath.isEmpty || sourcePath.startsWith('http')) {
+      return null;
+    }
+    try {
+      final src = File(sourcePath);
+      if (!await src.exists()) return null;
+      final supportDir = await getApplicationSupportDirectory();
+      final mediaDir = Directory('${supportDir.path}/story_media');
+      if (!await mediaDir.exists()) {
+        await mediaDir.create(recursive: true);
+      }
+      final dotIdx = sourcePath.lastIndexOf('.');
+      final ext = dotIdx != -1 ? sourcePath.substring(dotIdx) : '.mp4';
+      final safeId = storyId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+      final destPath = '${mediaDir.path}/$safeId$ext';
+      if (src.path != destPath) {
+        await src.copy(destPath);
+      }
+      return destPath;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _deleteLocalFileIfExists(String? path) async {
+    if (kIsWeb || path == null || path.isEmpty) return;
+    try {
+      final file = File(path);
+      if (await file.exists()) {
+        await file.delete();
+      }
+    } catch (_) {}
+  }
+
+  /// Removes a story from the cache by its ID and deletes any local sender media.
   Future<void> deleteStoryFromCache(String storyId) async {
+    final existing = storyBox.get(storyId);
+    await _deleteLocalFileIfExists(existing?.localMediaPath);
     await storyBox.delete(storyId);
   }
 
-  /// Evicts all expired stories from the local cache (call on app start).
+  /// Evicts all expired stories from the local cache and deletes their local sender files.
   Future<void> pruneExpiredStories() async {
-    final expiredKeys = storyBox.values
-        .where((s) => s.isExpired)
-        .map((s) => s.storyId)
-        .toList();
-    await storyBox.deleteAll(expiredKeys);
+    final expired = storyBox.values.where((s) => s.isExpired).toList();
+    for (final s in expired) {
+      await _deleteLocalFileIfExists(s.localMediaPath);
+    }
+    final expiredKeys = expired.map((s) => s.storyId).toList();
+    if (expiredKeys.isNotEmpty) {
+      await storyBox.deleteAll(expiredKeys);
+    }
   }
 
   /// Wipes all user-session caches when signing out or switching accounts.
   Future<void> clearUserSessionData() async {
+    for (final s in storyBox.values) {
+      await _deleteLocalFileIfExists(s.localMediaPath);
+    }
     await chatRoomsBox.clear();
     await chatMessagesBox.clear();
     await storyBox.clear();
