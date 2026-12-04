@@ -64,9 +64,11 @@ dependencies:
   # (Boxes) for all structured data (feed, profiles, stories, chat).
   # Revisit if a Dart-3-compatible Isar release appears on pub.dev.
   # See docs/architecture/11_database_schema_reference.md for caching decisions.
-  emoji_picker_flutter: ^4.5.4
+  emojis: ^3.3.0
   flutter_local_notifications: ^18.0.1
   story_view: ^0.16.6
+  agora_rtc_engine: ^6.5.2
+  permission_handler: ^12.0.3
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -89,6 +91,8 @@ msix_config:
   capabilities:
     - internetClient
     - documentsLibrary
+    - microphone
+    - webcam
 
 dependency_overrides:
   flutter_inappwebview: ^6.0.0

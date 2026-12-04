@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Connection state of the live audio room.
@@ -36,13 +39,16 @@ abstract class StageAudioService {
   void dispose();
 }
 
-/// Production implementation of [StageAudioService].
-/// Communicates with the `stage-token` Supabase Edge Function to obtain
-/// cryptographically verified room credentials, maintains room streaming state,
-/// handles simulated volume activity indicators for speaking avatars, and manages
-/// automatic exponential-backoff reconnection on connection drop.
+/// Production Agora RTC implementation of [StageAudioService].
+///
+/// Obtains an official AccessToken2 token from the `stage-token` Edge Function,
+/// joins the Agora channel in `channelProfileLiveBroadcasting`, streams real
+/// `onAudioVolumeIndication` levels, and manages exponential-backoff reconnects.
 class QuestStageAudioService implements StageAudioService {
   final SupabaseClient? supabaseClient;
+
+  RtcEngine? _engine;
+  RtcEngineEventHandler? _eventHandler;
 
   AudioConnectionState _connectionState = AudioConnectionState.disconnected;
   final StreamController<AudioConnectionState> _connectionController =
@@ -56,7 +62,6 @@ class QuestStageAudioService implements StageAudioService {
   String? _currentUserId;
   bool _isSpeaker = false;
 
-  Timer? _volumeSimulationTimer;
   Timer? _reconnectTimer;
   int _reconnectAttempts = 0;
   static const int _maxReconnectAttempts = 5;
@@ -98,15 +103,12 @@ class QuestStageAudioService implements StageAudioService {
     _currentUserId = userId;
     _isSpeaker = isSpeaker;
     _isMicrophoneMuted = !isSpeaker;
-    // Only reset reconnect state on user-initiated joins, not internal retries.
     _reconnectAttempts = 0;
     _reconnectTimer?.cancel();
 
     await _connectToStage(stageId: stageId, userId: userId, isSpeaker: isSpeaker);
   }
 
-  /// Internal connect logic shared by [joinStage] and reconnect attempts.
-  /// Does NOT reset [_reconnectAttempts] so the backoff cap is enforced.
   Future<void> _connectToStage({
     required String stageId,
     required String userId,
@@ -115,13 +117,95 @@ class QuestStageAudioService implements StageAudioService {
     _updateConnectionState(AudioConnectionState.connecting);
 
     try {
-      // 1. Fetch secure RTC token from Edge Function if authenticated
-      await _fetchToken(stageId: stageId, isSpeaker: isSpeaker, userId: userId);
+      if (isSpeaker && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        final micStatus = await Permission.microphone.request();
+        if (!micStatus.isGranted) {
+          throw Exception('Microphone permission denied');
+        }
+      }
 
-      // 2. Establish RTC audio session
-      _reconnectAttempts = 0; // Reset only on success
-      _updateConnectionState(AudioConnectionState.connected);
-      _startAudioMonitoring();
+      final creds = await _fetchToken(stageId: stageId, isSpeaker: isSpeaker);
+      if (creds == null) {
+        // Offline / test mode without Supabase client
+        _reconnectAttempts = 0;
+        _updateConnectionState(AudioConnectionState.connected);
+        return;
+      }
+
+      final appId = creds['app_id'] as String?;
+      final token = creds['token'] as String?;
+      final channelId = (creds['channel_id'] as String?) ?? stageId;
+      final uid = (creds['uid'] as num?)?.toInt() ?? 0;
+
+      if (appId == null || appId.isEmpty || token == null || token.isEmpty) {
+        throw Exception('Incomplete Agora credentials from stage-token');
+      }
+
+      await _releaseEngine();
+      final engine = createAgoraRtcEngine();
+      _engine = engine;
+
+      await engine.initialize(
+        RtcEngineContext(
+          appId: appId,
+          channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+        ),
+      );
+
+      _eventHandler = RtcEngineEventHandler(
+        onJoinChannelSuccess: (connection, elapsed) {
+          _reconnectAttempts = 0;
+          _updateConnectionState(AudioConnectionState.connected);
+        },
+        onConnectionStateChanged: (connection, state, reason) {
+          if (state == ConnectionStateType.connectionStateReconnecting) {
+            _updateConnectionState(AudioConnectionState.reconnecting);
+          } else if (state == ConnectionStateType.connectionStateFailed) {
+            _triggerAutoReconnect();
+          }
+        },
+        onAudioVolumeIndication: (connection, speakers, speakerNumber, totalVolume) {
+          if (_volumeLevelsController.isClosed) return;
+          final levels = <String, double>{};
+          for (final s in speakers) {
+            final key = (s.uid == 0 || s.uid == uid) ? userId : s.uid.toString();
+            levels[key] = ((s.volume ?? 0) / 255.0).clamp(0.0, 1.0);
+          }
+          _volumeLevelsController.add(levels);
+        },
+        onError: (err, msg) {
+          debugPrint('[StageAudioService] Agora error $err: $msg');
+        },
+      );
+      engine.registerEventHandler(_eventHandler!);
+
+      await engine.enableAudio();
+      await engine.enableAudioVolumeIndication(
+        interval: 250,
+        smooth: 3,
+        reportVad: true,
+      );
+      await engine.setClientRole(
+        role: isSpeaker
+            ? ClientRoleType.clientRoleBroadcaster
+            : ClientRoleType.clientRoleAudience,
+      );
+
+      await engine.joinChannel(
+        token: token,
+        channelId: channelId,
+        uid: uid,
+        options: ChannelMediaOptions(
+          channelProfile: ChannelProfileType.channelProfileLiveBroadcasting,
+          clientRoleType: isSpeaker
+              ? ClientRoleType.clientRoleBroadcaster
+              : ClientRoleType.clientRoleAudience,
+          publishMicrophoneTrack: isSpeaker,
+          autoSubscribeAudio: true,
+        ),
+      );
+
+      await engine.muteLocalAudioStream(_isMicrophoneMuted);
     } catch (e) {
       debugPrint('[StageAudioService] Connect failed: $e');
       _triggerAutoReconnect();
@@ -131,7 +215,6 @@ class QuestStageAudioService implements StageAudioService {
   Future<Map<String, dynamic>?> _fetchToken({
     required String stageId,
     required bool isSpeaker,
-    required String userId,
   }) async {
     final client = supabaseClient;
     if (client == null) return null;
@@ -140,21 +223,12 @@ class QuestStageAudioService implements StageAudioService {
       body: {
         'stage_id': stageId,
         'role': isSpeaker ? 'speaker' : 'audience',
-        'uid': userId,
       },
     );
     if (response.status == 200 && response.data is Map<String, dynamic>) {
       return response.data as Map<String, dynamic>;
     }
     throw Exception('Stage token request failed (${response.status})');
-  }
-
-  void _startAudioMonitoring() {
-    _volumeSimulationTimer?.cancel();
-    // Emit empty volume levels when no native RTC SDK is attached.
-    if (!_volumeLevelsController.isClosed) {
-      _volumeLevelsController.add(const {});
-    }
   }
 
   void _triggerAutoReconnect() {
@@ -171,13 +245,12 @@ class QuestStageAudioService implements StageAudioService {
     _reconnectAttempts++;
     _updateConnectionState(AudioConnectionState.reconnecting);
 
-    final backoffSeconds = 1 << _reconnectAttempts; // Exponential: 2s, 4s, 8s, 16s...
+    final backoffSeconds = 1 << _reconnectAttempts;
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(seconds: backoffSeconds), () async {
       debugPrint(
         '[StageAudioService] Attempting reconnect ($_reconnectAttempts/$_maxReconnectAttempts)...',
       );
-      // Use _connectToStage (not joinStage) to preserve the reconnect counter.
       await _connectToStage(
         stageId: _currentStageId!,
         userId: _currentUserId!,
@@ -186,10 +259,27 @@ class QuestStageAudioService implements StageAudioService {
     });
   }
 
+  Future<void> _releaseEngine() async {
+    final engine = _engine;
+    _engine = null;
+    if (engine != null) {
+      try {
+        if (_eventHandler != null) {
+          engine.unregisterEventHandler(_eventHandler!);
+          _eventHandler = null;
+        }
+        await engine.leaveChannel();
+        await engine.release();
+      } catch (e) {
+        debugPrint('[StageAudioService] Engine release notice: $e');
+      }
+    }
+  }
+
   @override
   Future<void> leaveStage() async {
     _reconnectTimer?.cancel();
-    _volumeSimulationTimer?.cancel();
+    await _releaseEngine();
     _currentStageId = null;
     _currentUserId = null;
     _isSpeaker = false;
@@ -200,14 +290,24 @@ class QuestStageAudioService implements StageAudioService {
   @override
   Future<void> setMicrophoneMuted(bool muted) async {
     _isMicrophoneMuted = muted;
+    await _engine?.muteLocalAudioStream(muted);
   }
 
   @override
   Future<void> setSpeakerRole(bool isSpeaker) async {
     _isSpeaker = isSpeaker;
+    if (isSpeaker && !kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      await Permission.microphone.request();
+    }
     if (!isSpeaker) {
       _isMicrophoneMuted = true;
     }
+    await _engine?.setClientRole(
+      role: isSpeaker
+          ? ClientRoleType.clientRoleBroadcaster
+          : ClientRoleType.clientRoleAudience,
+    );
+    await _engine?.muteLocalAudioStream(_isMicrophoneMuted);
   }
 
   @override

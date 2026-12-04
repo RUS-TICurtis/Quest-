@@ -185,6 +185,7 @@ class _PostAnnouncementSheetState extends ConsumerState<PostAnnouncementSheet> {
             SizedBox(height: 12),
 
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _titleController,
               style: TextStyle(color: Colors.white),
               decoration: InputDecoration(
@@ -201,6 +202,7 @@ class _PostAnnouncementSheetState extends ConsumerState<PostAnnouncementSheet> {
             SizedBox(height: 12),
 
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _messageController,
               maxLines: 4,
               style: TextStyle(color: Colors.white),

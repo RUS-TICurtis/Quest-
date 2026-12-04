@@ -91,6 +91,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                textCapitalization: TextCapitalization.none,
                 controller: newPassCtrl,
                 obscureText: obscureNew,
                 style: TextStyle(color: colors.textPrimary),
@@ -108,6 +109,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               const SizedBox(height: 12),
               TextField(
+                textCapitalization: TextCapitalization.none,
                 controller: confirmPassCtrl,
                 obscureText: obscureConfirm,
                 style: TextStyle(color: colors.textPrimary),

@@ -27,6 +27,7 @@ class TextExperienceCanvas extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: textController,
               textAlign: TextAlign.center,
               style: const TextStyle(

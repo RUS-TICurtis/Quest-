@@ -27,8 +27,17 @@ class SupabaseChatRepository implements ChatRepository {
   ];
 
   RealtimeChannel? _realtimeChannel;
+  RealtimeChannel? _roomChannel;
+  String? _activeRoomId;
   StreamController<List<ChatThread>>? _activeController;
+  final StreamController<Map<String, bool>> _typingController =
+      StreamController<Map<String, bool>>.broadcast();
+  final Map<String, DateTime> _peerLastReadByRoom = {};
+  final Map<String, bool> _peerPresentByRoom = {};
+  final Map<String, Set<String>> _typingUsersByRoom = {};
+  StreamSubscription<bool>? _connectivitySub;
   Timer? _syncDebounce;
+  bool _isSyncingOutbox = false;
 
   SupabaseChatRepository(
     this._supabase,
@@ -39,7 +48,10 @@ class SupabaseChatRepository implements ChatRepository {
 
   void dispose() {
     _syncDebounce?.cancel();
+    _connectivitySub?.cancel();
     _realtimeChannel?.unsubscribe();
+    _roomChannel?.unsubscribe();
+    _typingController.close();
     _activeController?.close();
   }
 
@@ -56,7 +68,15 @@ class SupabaseChatRepository implements ChatRepository {
     if (userId != 'me') {
       _syncThreads(userId);
 
-      // Realtime subscription — debounced background sync on message changes
+      // Flush pending outbox messages automatically on network reconnection
+      _connectivitySub?.cancel();
+      _connectivitySub = _networkInfo.onConnectivityChanged.listen((connected) {
+        if (connected) {
+          _syncOutbox(userId);
+        }
+      });
+
+      // Realtime subscription — debounced background sync for non-active rooms
       _realtimeChannel?.unsubscribe();
       _realtimeChannel = _supabase
           .channel('chat_messages_for_$userId')
@@ -64,7 +84,14 @@ class SupabaseChatRepository implements ChatRepository {
             event: PostgresChangeEvent.all,
             schema: 'public',
             table: 'chat_messages',
-            callback: (_) {
+            callback: (payload) {
+              final eventRoomId = (payload.newRecord['roomId'] ??
+                      payload.oldRecord['roomId'])
+                  ?.toString();
+              if (eventRoomId != null && eventRoomId == _activeRoomId) {
+                // Active room is handled instantaneously by _roomChannel
+                return;
+              }
               _syncDebounce?.cancel();
               _syncDebounce = Timer(
                 const Duration(milliseconds: 350),
@@ -94,6 +121,8 @@ class SupabaseChatRepository implements ChatRepository {
         yield threads;
       }
     } finally {
+      await _connectivitySub?.cancel();
+      _connectivitySub = null;
       await sub1.cancel();
       await sub2.cancel();
       await controller.close();
@@ -132,20 +161,23 @@ class SupabaseChatRepository implements ChatRepository {
 
   LocalChatRoom _copyRoomWith(
     LocalChatRoom room, {
+    String? name,
+    String? avatarUrl,
+    String? userHandle,
     String? lastMessageText,
     String? lastMessageTime,
     int? unreadCount,
   }) {
     return LocalChatRoom(
       roomId: room.roomId,
-      name: room.name,
+      name: name ?? room.name,
       lastMessageText: lastMessageText ?? room.lastMessageText,
       lastMessageTime: lastMessageTime ?? room.lastMessageTime,
       unreadCount: unreadCount ?? room.unreadCount,
       isAiCoach: room.isAiCoach,
       roomType: room.roomType,
-      avatarUrl: room.avatarUrl,
-      userHandle: room.userHandle,
+      avatarUrl: avatarUrl ?? room.avatarUrl,
+      userHandle: userHandle ?? room.userHandle,
       otherUserId: room.otherUserId,
     );
   }
@@ -197,7 +229,9 @@ class SupabaseChatRepository implements ChatRepository {
         if (m.metadataJson != null && m.metadataJson!.isNotEmpty) {
           try {
             meta = jsonDecode(m.metadataJson!) as Map<String, dynamic>;
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('[ChatRepository] _syncThreads DM profile lookup error: $e');
+          }
         }
 
         ReplyData? replyTo;
@@ -249,21 +283,34 @@ class SupabaseChatRepository implements ChatRepository {
             .where((r) => r.emoji.isNotEmpty)
             .toList();
 
+        final sentAt = DateTime.tryParse(m.createdAt);
+        final peerLastRead = _peerLastReadByRoom[localRoom.roomId];
+        final isPeerPresent = _peerPresentByRoom[localRoom.roomId] == true;
+        final MessageStatus computedStatus;
+        if (m.isPending) {
+          computedStatus = MessageStatus.pending;
+        } else if ((meta['isRead'] == true) ||
+            (peerLastRead != null &&
+                sentAt != null &&
+                !sentAt.toUtc().isAfter(peerLastRead.toUtc()))) {
+          computedStatus = MessageStatus.read;
+        } else if (isPeerPresent) {
+          computedStatus = MessageStatus.delivered;
+        } else {
+          computedStatus = MessageStatus.sent;
+        }
+
         return ChatMessage(
           id: m.messageId,
           text: m.text,
           isMe: m.senderId == userId || m.senderId == 'me',
           time: _formatMessageTime(m.createdAt),
-          sentAt: DateTime.tryParse(m.createdAt),
+          sentAt: sentAt,
           type: MessageType.values.firstWhere(
             (e) => e.toString().split('.').last == m.type,
             orElse: () => MessageType.text,
           ),
-          status: m.isPending
-              ? MessageStatus.pending
-              : ((meta['isRead'] == true)
-                  ? MessageStatus.read
-                  : MessageStatus.sent),
+          status: computedStatus,
           mediaUrl: m.mediaUrl,
           fileName: m.fileName,
           fileSize: m.fileSize,
@@ -323,6 +370,7 @@ class SupabaseChatRepository implements ChatRepository {
           time: effectiveTime,
           unread: isMarkedUnread ? (localRoom.unreadCount > 0 ? localRoom.unreadCount : 1) : localRoom.unreadCount,
           isAiCoach: localRoom.isAiCoach,
+          otherUserId: localRoom.otherUserId,
           aiSuggestions: localRoom.isAiCoach ? List.unmodifiable(_cortexSuggestions) : const [],
           isPinned: isPinned,
           isMuted: isMuted,
@@ -351,10 +399,9 @@ class SupabaseChatRepository implements ChatRepository {
     return threads;
   }
 
-  Future<void> _syncThreads(String userId) async {
+  Future<void> _syncThreads(String userId, {bool flushOutbox = true}) async {
     final isOnline = await _networkInfo.isConnected;
     if (!isOnline) {
-      _syncOutbox(userId);
       return;
     }
 
@@ -374,7 +421,8 @@ class SupabaseChatRepository implements ChatRepository {
             .single();
 
         String resolvedRoomName = roomData['name'] ?? 'Chat';
-        String? resolvedAvatarUrl = roomData['avatar_url'] as String?;
+        String? resolvedAvatarUrl =
+            (roomData['avatarUrl'] ?? roomData['avatar_url']) as String?;
         String? resolvedUserHandle = roomData['handle'] as String?;
         String? otherUserId;
         final isGroup = roomData['isGroup'] == true;
@@ -382,13 +430,18 @@ class SupabaseChatRepository implements ChatRepository {
           try {
             final otherPart = await _supabase
                 .from('chat_participants')
-                .select('userId')
+                .select('userId, lastReadAt')
                 .eq('roomId', roomId)
                 .neq('userId', userId)
                 .maybeSingle();
 
             if (otherPart != null && otherPart['userId'] != null) {
               otherUserId = otherPart['userId'] as String;
+              final rawLastRead = otherPart['lastReadAt'] as String?;
+              if (rawLastRead != null) {
+                final parsed = DateTime.tryParse(rawLastRead);
+                if (parsed != null) _peerLastReadByRoom[roomId] = parsed;
+              }
               final otherProfile = await _supabase
                   .from('profiles')
                   .select('name, username, avatar_url')
@@ -412,17 +465,21 @@ class SupabaseChatRepository implements ChatRepository {
                 }
               }
             }
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('[ChatRepository] _syncThreads DM profile lookup error: $e');
+          }
         }
 
         final String resolvedRoomType = (roomData['room_type'] as String?) ??
             (isGroup ? 'group' : 'dm');
+        final rawUnread = (pData['unread_count'] as num?)?.toInt() ?? 0;
+        final effectiveUnread = roomId == _activeRoomId ? 0 : rawUnread;
         final localRoom = LocalChatRoom(
           roomId: roomId,
           name: resolvedRoomName,
           lastMessageText: roomData['lastMessageText'] ?? '',
           lastMessageTime: roomData['lastMessageTime'] ?? '',
-          unreadCount: 0,
+          unreadCount: effectiveUnread,
           isAiCoach: false,
           roomType: resolvedRoomType,
           avatarUrl: resolvedAvatarUrl,
@@ -440,12 +497,36 @@ class SupabaseChatRepository implements ChatRepository {
 
         for (var m in messagesData) {
           final meta = m['metadata'];
+          final serverId = m['id'] as String;
+          final clientId = m['client_id'] as String?;
+          final senderId = (m['senderId'] ?? '') as String;
+          final msgText = (m['text'] ?? '') as String;
+          final msgTime = (m['createdAt'] ?? m['time'] ?? '') as String;
+
+          if (clientId != null && clientId.isNotEmpty) {
+            await _localDb.chatMessagesBox.delete(clientId);
+          }
+
+          // Remove any matching optimistic temp entry so server row doesn't duplicate it
+          final staleTempIds = _localDb.chatMessagesBox.values
+              .where((local) =>
+                  local.messageId.startsWith('msg_') &&
+                  local.roomId == roomId &&
+                  local.senderId == senderId &&
+                  local.text == msgText &&
+                  local.createdAt == msgTime)
+              .map((local) => local.messageId)
+              .toList();
+          for (final staleId in staleTempIds) {
+            await _localDb.chatMessagesBox.delete(staleId);
+          }
+
           final localMsg = LocalChatMessage(
-            messageId: m['id'],
+            messageId: serverId,
             roomId: roomId,
-            text: m['text'] ?? '',
-            senderId: m['senderId'] ?? '',
-            createdAt: m['createdAt'] ?? m['time'] ?? '',
+            text: msgText,
+            senderId: senderId,
+            createdAt: msgTime,
             type: m['type'] ?? 'text',
             isPending: false,
             mediaUrl: m['media_url'] as String?,
@@ -462,13 +543,89 @@ class SupabaseChatRepository implements ChatRepository {
         }
       }
 
-      _syncOutbox(userId);
+      if (flushOutbox) {
+        await _syncOutbox(userId);
+      }
     } catch (_) {
       // Silent sync fallback
     }
   }
 
+  Future<String?> _sendPayloadToRemote({
+    required String roomId,
+    required String senderId,
+    required String text,
+    required String timeIso,
+    required String typeStr,
+    String? clientId,
+    String? mediaUrl,
+    String? fileName,
+    int? fileSize,
+    String? linkTitle,
+    String? linkSubtitle,
+    String? linkTargetRoute,
+    Map<String, dynamic> metadata = const {},
+  }) async {
+    String targetRoomId = roomId;
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(roomId);
+    if (!isUuid) {
+      targetRoomId = await getOrCreateRoomForUser(roomId);
+    }
+
+    try {
+      final res = await _supabase.functions.invoke(
+        'send-message',
+        body: {
+          'roomId': targetRoomId,
+          'text': text,
+          'time': timeIso,
+          'type': typeStr,
+          'client_id': ?clientId,
+          'media_url': ?mediaUrl,
+          'file_name': ?fileName,
+          'file_size': ?fileSize,
+          'linkTitle': ?linkTitle,
+          'linkSubtitle': ?linkSubtitle,
+          'linkTargetRoute': ?linkTargetRoute,
+          if (metadata.isNotEmpty) 'metadata': metadata,
+        },
+      );
+      final data = res.data;
+      if (data is Map && data['id'] is String) {
+        return data['id'] as String;
+      }
+      if (data is Map && data['message'] is Map && data['message']['id'] is String) {
+        return data['message']['id'] as String;
+      }
+      return null;
+    } catch (_) {
+      final inserted = await _supabase
+          .from('chat_messages')
+          .insert({
+            'roomId': targetRoomId,
+            'senderId': senderId,
+            'text': text,
+            'time': timeIso,
+            'type': typeStr,
+            'client_id': ?clientId,
+            'media_url': ?mediaUrl,
+            'file_name': ?fileName,
+            'file_size': ?fileSize,
+            'linkTitle': ?linkTitle,
+            'linkSubtitle': ?linkSubtitle,
+            'linkTargetRoute': ?linkTargetRoute,
+            if (metadata.isNotEmpty) 'metadata': metadata,
+          })
+          .select('id')
+          .maybeSingle();
+      return inserted?['id'] as String?;
+    }
+  }
+
   Future<void> _syncOutbox(String userId) async {
+    if (_isSyncingOutbox) return;
     final pendingMessages = _localDb.chatMessagesBox.values
         .where((m) => m.isPending && m.senderId == userId)
         .toList();
@@ -477,33 +634,46 @@ class SupabaseChatRepository implements ChatRepository {
     final isOnline = await _networkInfo.isConnected;
     if (!isOnline) return;
 
-    for (var pendingMsg in pendingMessages) {
-      try {
+    _isSyncingOutbox = true;
+    var anySynced = false;
+    try {
+      for (final pendingMsg in pendingMessages) {
         try {
-          await _supabase.functions.invoke(
-            'send-message',
-            body: {
-              'roomId': pendingMsg.roomId,
-              'text': pendingMsg.text,
-              'time': pendingMsg.createdAt,
-              'type': pendingMsg.type,
-            },
+          Map<String, dynamic> decodedMeta = const {};
+          if (pendingMsg.metadataJson != null && pendingMsg.metadataJson!.isNotEmpty) {
+            try {
+              final raw = jsonDecode(pendingMsg.metadataJson!);
+              if (raw is Map<String, dynamic>) decodedMeta = raw;
+            } catch (_) {}
+          }
+
+          await _sendPayloadToRemote(
+            roomId: pendingMsg.roomId,
+            senderId: pendingMsg.senderId,
+            text: pendingMsg.text,
+            timeIso: pendingMsg.createdAt,
+            typeStr: pendingMsg.type,
+            clientId: pendingMsg.messageId,
+            mediaUrl: pendingMsg.mediaUrl,
+            fileName: pendingMsg.fileName,
+            fileSize: pendingMsg.fileSize,
+            linkTitle: pendingMsg.linkTitle,
+            linkSubtitle: pendingMsg.linkSubtitle,
+            linkTargetRoute: pendingMsg.linkTargetRoute,
+            metadata: decodedMeta,
           );
-        } catch (_) {
-          await _supabase.from('chat_messages').insert({
-            'roomId': pendingMsg.roomId,
-            'senderId': pendingMsg.senderId,
-            'text': pendingMsg.text,
-            'time': pendingMsg.createdAt,
-            'type': pendingMsg.type,
-          });
+          await _localDb.chatMessagesBox.delete(pendingMsg.messageId);
+          anySynced = true;
+        } catch (e) {
+          debugPrint('[ChatRepository] outbox retry deferred: $e');
         }
-        await _localDb.chatMessagesBox.delete(pendingMsg.messageId);
-      } catch (_) {
-        // Retry next sync
       }
+      if (anySynced) {
+        await _syncThreads(userId, flushOutbox: false);
+      }
+    } finally {
+      _isSyncingOutbox = false;
     }
-    _syncThreads(userId);
   }
 
   @override
@@ -578,17 +748,38 @@ class SupabaseChatRepository implements ChatRepository {
     // 2. Update local room last message metadata
     final existingRoom = _localDb.chatRoomsBox.get(threadId);
     if (existingRoom != null) {
+      String resolvedName = existingRoom.name;
+      String? resolvedHandle = existingRoom.userHandle;
+      String? resolvedAvatar = existingRoom.avatarUrl;
+      if ((resolvedName == 'Chat' || resolvedName == 'Direct Chat') &&
+          existingRoom.otherUserId != null) {
+        final cached = _localDb.getCachedProfile(existingRoom.otherUserId!);
+        if (cached != null) {
+          if (cached.name.trim().isNotEmpty) {
+            resolvedName = cached.name.trim();
+          } else if (cached.username != null && cached.username!.trim().isNotEmpty) {
+            resolvedName = cached.username!.trim();
+          }
+          if (cached.username != null && cached.username!.trim().isNotEmpty) {
+            resolvedHandle = cached.username!.trim();
+          }
+          if (cached.avatarUrl != null && cached.avatarUrl!.trim().isNotEmpty) {
+            resolvedAvatar = cached.avatarUrl!.trim();
+          }
+        }
+      }
       await _localDb.chatRoomsBox.put(
         threadId,
-        LocalChatRoom(
-          roomId: existingRoom.roomId,
-          name: existingRoom.name,
+        _copyRoomWith(
+          existingRoom,
+          name: resolvedName,
+          avatarUrl: resolvedAvatar,
+          userHandle: resolvedHandle,
           lastMessageText: text.isNotEmpty
               ? text
               : (type == MessageType.image ? '📷 Photo' : 'Voice note'),
           lastMessageTime: timeStr,
           unreadCount: 0,
-          isAiCoach: existingRoom.isAiCoach,
         ),
       );
     } else {
@@ -626,51 +817,30 @@ class SupabaseChatRepository implements ChatRepository {
       final isOnline = await _networkInfo.isConnected;
       if (isOnline) {
         try {
-          String targetRoomId = threadId;
-          final isUuid = RegExp(
-            r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
-          ).hasMatch(threadId);
-          if (!isUuid) {
-            targetRoomId = await getOrCreateRoomForUser(threadId);
+          final serverId = await _sendPayloadToRemote(
+            roomId: threadId,
+            senderId: userId,
+            text: text,
+            timeIso: now.toIso8601String(),
+            typeStr: type.toString().split('.').last,
+            clientId: tempId,
+            mediaUrl: mediaUrl,
+            fileName: fileName,
+            fileSize: fileSize,
+            linkTitle: linkTitle,
+            linkSubtitle: linkSubtitle,
+            linkTargetRoute: linkTargetRoute,
+            metadata: metadata,
+          );
+
+          final resolvedId = serverId ?? tempId;
+          if (serverId != null && serverId != tempId) {
+            await _localDb.chatMessagesBox.delete(tempId);
           }
 
-          try {
-            await _supabase.functions.invoke(
-              'send-message',
-              body: {
-                'roomId': targetRoomId,
-                'text': text,
-                'time': now.toIso8601String(),
-                'type': type.toString().split('.').last,
-                'media_url': ?mediaUrl,
-                'file_name': ?fileName,
-                'file_size': ?fileSize,
-                'linkTitle': ?linkTitle,
-                'linkSubtitle': ?linkSubtitle,
-                'linkTargetRoute': ?linkTargetRoute,
-                if (metadata.isNotEmpty) 'metadata': metadata,
-              },
-            );
-          } catch (_) {
-            await _supabase.from('chat_messages').insert({
-              'roomId': targetRoomId,
-              'senderId': userId,
-              'text': text,
-              'time': now.toIso8601String(),
-              'type': type.toString().split('.').last,
-              'media_url': ?mediaUrl,
-              'file_name': ?fileName,
-              'file_size': ?fileSize,
-              'linkTitle': ?linkTitle,
-              'linkSubtitle': ?linkSubtitle,
-              'linkTargetRoute': ?linkTargetRoute,
-              if (metadata.isNotEmpty) 'metadata': metadata,
-            });
-          }
-
-          // Mark message confirmed locally
+          // Mark message confirmed locally under server ID when available
           final confirmedMsg = LocalChatMessage(
-            messageId: tempId,
+            messageId: resolvedId,
             roomId: threadId,
             text: text,
             senderId: userId,
@@ -685,7 +855,7 @@ class SupabaseChatRepository implements ChatRepository {
             linkTargetRoute: linkTargetRoute,
             metadataJson: metadataStr,
           );
-          await _localDb.chatMessagesBox.put(tempId, confirmedMsg);
+          await _localDb.chatMessagesBox.put(resolvedId, confirmedMsg);
         } catch (e) {
           debugPrint('[ChatRepository] online send notice: $e');
         }
@@ -769,7 +939,60 @@ class SupabaseChatRepository implements ChatRepository {
     }
 
     try {
-      // 1. Check if 1:1 room already exists between both users
+      final rpcRoomId = await _supabase.rpc(
+        'create_chat_with_participants',
+        params: {'p_other_user_id': otherUserId},
+      );
+      if (rpcRoomId is String && rpcRoomId.isNotEmpty) {
+        return rpcRoomId;
+      }
+    } catch (e) {
+      debugPrint('[ChatRepository] create_chat_with_participants RPC fallback: $e');
+    }
+
+    try {
+      // 1. Query target user details for the room name/handle/avatar
+      String otherName = 'Direct Chat';
+      String? otherUsername;
+      String? otherAvatar;
+      final cachedProfile = _localDb.getCachedProfile(otherUserId);
+      if (cachedProfile != null) {
+        if (cachedProfile.name.trim().isNotEmpty) {
+          otherName = cachedProfile.name.trim();
+        } else if (cachedProfile.username != null &&
+            cachedProfile.username!.trim().isNotEmpty) {
+          otherName = cachedProfile.username!.trim();
+        }
+        otherUsername = cachedProfile.username?.trim();
+        otherAvatar = cachedProfile.avatarUrl?.trim();
+      }
+      try {
+        final profile = await _supabase
+            .from('profiles')
+            .select('name, username, avatar_url')
+            .eq('id', otherUserId)
+            .maybeSingle();
+        if (profile != null) {
+          final pName = (profile['name'] as String?)?.trim();
+          final pUser = (profile['username'] as String?)?.trim();
+          final pAvatar = (profile['avatar_url'] as String?)?.trim();
+          if (pName != null && pName.isNotEmpty) {
+            otherName = pName;
+          } else if (pUser != null && pUser.isNotEmpty) {
+            otherName = pUser;
+          }
+          if (pUser != null && pUser.isNotEmpty) {
+            otherUsername = pUser;
+          }
+          if (pAvatar != null && pAvatar.isNotEmpty) {
+            otherAvatar = pAvatar;
+          }
+        }
+      } catch (e) {
+        debugPrint('[ChatRepository] getOrCreateRoomForUser profile error: $e');
+      }
+
+      // 2. Check if 1:1 room already exists between both users
       final myRooms = await _supabase
           .from('chat_participants')
           .select('roomId')
@@ -794,30 +1017,37 @@ class SupabaseChatRepository implements ChatRepository {
       if (sharedCandidates.isNotEmpty) {
         final dmRoom = await _supabase
             .from('chat_rooms')
-            .select('id')
+            .select('id, lastMessageText, lastMessageTime')
             .inFilter('id', sharedCandidates)
             .eq('isGroup', false)
             .limit(1)
             .maybeSingle();
         if (dmRoom != null && dmRoom['id'] != null) {
-          return dmRoom['id'] as String;
+          final existingId = dmRoom['id'] as String;
+          final existingLocal = _localDb.chatRoomsBox.get(existingId);
+          await _localDb.chatRoomsBox.put(
+            existingId,
+            LocalChatRoom(
+              roomId: existingId,
+              name: otherName,
+              lastMessageText: existingLocal?.lastMessageText ??
+                  (dmRoom['lastMessageText'] as String?) ??
+                  '',
+              lastMessageTime: existingLocal?.lastMessageTime ??
+                  (dmRoom['lastMessageTime'] as String?) ??
+                  'Now',
+              unreadCount: existingLocal?.unreadCount ?? 0,
+              isAiCoach: false,
+              roomType: 'dm',
+              avatarUrl: otherAvatar,
+              userHandle: otherUsername,
+              otherUserId: otherUserId,
+            ),
+          );
+          _notifyLocalChange(currentUserId);
+          return existingId;
         }
       }
-
-      // 2. Query target user details for the room name/avatar
-      String otherName = 'Direct Chat';
-      String? otherAvatar;
-      try {
-        final profile = await _supabase
-            .from('profiles')
-            .select('name, username, avatar_url')
-            .eq('id', otherUserId)
-            .maybeSingle();
-        if (profile != null) {
-          otherName = profile['name'] ?? profile['username'] ?? 'Direct Chat';
-          otherAvatar = profile['avatar_url'];
-        }
-      } catch (_) {}
 
       // 3. Create new 1:1 room
       final roomInsert = await _supabase
@@ -839,7 +1069,7 @@ class SupabaseChatRepository implements ChatRepository {
         {'roomId': newRoomId, 'userId': otherUserId},
       ]);
 
-      // 5. Cache locally in Hive
+      // 5. Cache locally in Hive with full DM metadata
       await _localDb.chatRoomsBox.put(
         newRoomId,
         LocalChatRoom(
@@ -849,8 +1079,13 @@ class SupabaseChatRepository implements ChatRepository {
           lastMessageTime: 'Now',
           unreadCount: 0,
           isAiCoach: false,
+          roomType: 'dm',
+          avatarUrl: otherAvatar,
+          userHandle: otherUsername,
+          otherUserId: otherUserId,
         ),
       );
+      _notifyLocalChange(currentUserId);
 
       return newRoomId;
     } catch (e) {
@@ -1111,13 +1346,17 @@ class SupabaseChatRepository implements ChatRepository {
   }
 
   @override
-  Future<void> sendVoiceNote(String threadId) async {
+  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5}) async {
+    final safeSeconds = durationSeconds < 1 ? 1 : durationSeconds;
+    final mins = safeSeconds ~/ 60;
+    final secs = (safeSeconds % 60).toString().padLeft(2, '0');
+    final formatted = '$mins:$secs';
     await sendMessage(
       threadId: threadId,
-      text: 'Voice note (0:05)',
+      text: 'Voice note ($formatted)',
       type: MessageType.voiceNote,
-      voiceDurationSeconds: 5,
-      audioDuration: '0:05',
+      voiceDurationSeconds: safeSeconds,
+      audioDuration: formatted,
     );
   }
 
@@ -1135,12 +1374,16 @@ class SupabaseChatRepository implements ChatRepository {
     _notifyLocalChange(userId);
     if (userId != 'me') {
       try {
-        await _supabase
-            .from('chat_participants')
-            .update({'lastReadAt': DateTime.now().toIso8601String()})
-            .eq('roomId', threadId)
-            .eq('userId', userId);
-      } catch (_) {}
+        await _supabase.rpc('mark_chat_read', params: {'p_room_id': threadId});
+      } catch (_) {
+        try {
+          await _supabase
+              .from('chat_participants')
+              .update({'lastReadAt': DateTime.now().toIso8601String()})
+              .eq('roomId', threadId)
+              .eq('userId', userId);
+        } catch (_) {}
+      }
     }
   }
 
@@ -1432,6 +1675,303 @@ class SupabaseChatRepository implements ChatRepository {
             .delete()
             .eq('id', messageId);
       } catch (_) {}
+    }
+  }
+  @override
+  Future<void> openRoom(String roomId) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null || roomId == 'ai_coach') return;
+
+    _activeRoomId = roomId;
+    await markThreadRead(roomId);
+
+    _roomChannel?.unsubscribe();
+    final isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(roomId);
+    if (!isUuid) return;
+
+    try {
+      final peerPart = await _supabase
+          .from('chat_participants')
+          .select('userId, lastReadAt')
+          .eq('roomId', roomId)
+          .neq('userId', userId)
+          .maybeSingle();
+      final rawLastRead = peerPart?['lastReadAt'] as String?;
+      if (rawLastRead != null) {
+        final parsed = DateTime.tryParse(rawLastRead);
+        if (parsed != null) {
+          _peerLastReadByRoom[roomId] = parsed;
+          _notifyLocalChange(userId);
+        }
+      }
+    } catch (_) {}
+
+    // Fetch latest messages for this room immediately on open so any messages
+    // sent before Realtime subscribed appear without restarting the app.
+    unawaited(_fetchLatestRoomMessages(roomId, userId));
+
+    final channel = _supabase.channel('room_live_$roomId');
+    _roomChannel = channel
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'chat_messages',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'roomId',
+            value: roomId,
+          ),
+          callback: (payload) async {
+            if (payload.eventType == PostgresChangeEvent.delete) {
+              final deletedId = payload.oldRecord['id']?.toString();
+              if (deletedId != null) {
+                await _localDb.chatMessagesBox.delete(deletedId);
+                _notifyLocalChange(userId);
+              }
+              return;
+            }
+
+            final m = payload.newRecord;
+            final serverId = m['id']?.toString();
+            if (serverId == null) return;
+            final clientId = m['client_id']?.toString();
+            if (clientId != null && clientId.isNotEmpty) {
+              await _localDb.chatMessagesBox.delete(clientId);
+            }
+
+            final meta = m['metadata'];
+            final localMsg = LocalChatMessage(
+              messageId: serverId,
+              roomId: roomId,
+              text: (m['text'] ?? '') as String,
+              senderId: (m['senderId'] ?? '') as String,
+              createdAt: (m['createdAt'] ?? m['time'] ?? '') as String,
+              type: (m['type'] ?? 'text') as String,
+              isPending: false,
+              mediaUrl: m['media_url'] as String?,
+              fileName: m['file_name'] as String?,
+              fileSize: (m['file_size'] as num?)?.toInt(),
+              linkTitle: m['linkTitle'] as String?,
+              linkSubtitle: m['linkSubtitle'] as String?,
+              linkTargetRoute: m['linkTargetRoute'] as String?,
+              metadataJson: meta is Map
+                  ? jsonEncode(meta)
+                  : (meta is String ? meta : null),
+            );
+            await _localDb.chatMessagesBox.put(serverId, localMsg);
+            final existingRoom = _localDb.chatRoomsBox.get(roomId);
+            if (existingRoom != null) {
+              await _localDb.chatRoomsBox.put(
+                roomId,
+                _copyRoomWith(
+                  existingRoom,
+                  lastMessageText: localMsg.text,
+                  lastMessageTime: localMsg.createdAt,
+                  unreadCount: _activeRoomId == roomId
+                      ? 0
+                      : existingRoom.unreadCount +
+                          (localMsg.senderId != userId ? 1 : 0),
+                ),
+              );
+            }
+            if (localMsg.senderId != userId && _activeRoomId == roomId) {
+              unawaited(markThreadRead(roomId));
+            }
+            _notifyLocalChange(userId);
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'chat_participants',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'roomId',
+            value: roomId,
+          ),
+          callback: (payload) {
+            final row = payload.newRecord;
+            if (row['userId'] == userId) return;
+            final rawLastRead = row['lastReadAt'] as String?;
+            if (rawLastRead != null) {
+              final parsed = DateTime.tryParse(rawLastRead);
+              if (parsed != null) {
+                _peerLastReadByRoom[roomId] = parsed;
+                _notifyLocalChange(userId);
+              }
+            }
+          },
+        )
+        .onPresenceSync((_) {
+          final state = channel.presenceState();
+          bool peerPresent = false;
+          final typingIds = <String>{};
+          for (final entry in state) {
+            for (final presence in entry.presences) {
+              final uid = presence.payload['user_id']?.toString();
+              if (uid != null && uid != userId) {
+                peerPresent = true;
+                if (presence.payload['typing'] == true) {
+                  typingIds.add(uid);
+                }
+              }
+            }
+          }
+          _peerPresentByRoom[roomId] = peerPresent;
+          _typingUsersByRoom[roomId] = typingIds;
+          if (!_typingController.isClosed) {
+            _typingController.add({roomId: typingIds.isNotEmpty});
+          }
+          _notifyLocalChange(userId);
+        })
+        .subscribe((status, [error]) {
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            unawaited(
+              channel.track({
+                'user_id': userId,
+                'status': 'viewing',
+                'typing': false,
+              }),
+            );
+          }
+        });
+  }
+
+  Future<void> _fetchLatestRoomMessages(String roomId, String userId) async {
+    try {
+      final rows = await _supabase
+          .from('chat_messages')
+          .select()
+          .eq('roomId', roomId)
+          .order('createdAt', ascending: false)
+          .limit(50);
+
+      for (final m in rows) {
+        final serverId = m['id'] as String;
+        final clientId = m['client_id'] as String?;
+        if (clientId != null && clientId.isNotEmpty) {
+          await _localDb.chatMessagesBox.delete(clientId);
+        }
+        final meta = m['metadata'];
+        await _localDb.chatMessagesBox.put(
+          serverId,
+          LocalChatMessage(
+            messageId: serverId,
+            roomId: roomId,
+            text: (m['text'] ?? '') as String,
+            senderId: (m['senderId'] ?? '') as String,
+            createdAt: (m['createdAt'] ?? m['time'] ?? '') as String,
+            type: (m['type'] ?? 'text') as String,
+            isPending: false,
+            mediaUrl: m['media_url'] as String?,
+            fileName: m['file_name'] as String?,
+            fileSize: (m['file_size'] as num?)?.toInt(),
+            linkTitle: m['linkTitle'] as String?,
+            linkSubtitle: m['linkSubtitle'] as String?,
+            linkTargetRoute: m['linkTargetRoute'] as String?,
+            metadataJson: meta is Map
+                ? jsonEncode(meta)
+                : (meta is String ? meta : null),
+          ),
+        );
+      }
+      if (rows.isNotEmpty) {
+        _notifyLocalChange(userId);
+      }
+    } catch (e) {
+      debugPrint('[ChatRepository] _fetchLatestRoomMessages error: $e');
+    }
+  }
+
+  @override
+  Future<void> closeRoom(String roomId) async {
+    if (_activeRoomId == roomId) {
+      _activeRoomId = null;
+    }
+    _typingUsersByRoom.remove(roomId);
+    await _roomChannel?.unsubscribe();
+    _roomChannel = null;
+  }
+
+  @override
+  Future<bool> loadOlderMessages(String roomId) async {
+    final userId = _supabase.auth.currentUser?.id;
+    if (userId == null || roomId == 'ai_coach') return false;
+
+    final existing = _localDb.chatMessagesBox.values
+        .where((m) => m.roomId == roomId)
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    if (existing.isEmpty) return false;
+
+    final oldestIso = existing.first.createdAt;
+    try {
+      final rows = await _supabase
+          .from('chat_messages')
+          .select()
+          .eq('roomId', roomId)
+          .lt('createdAt', oldestIso)
+          .order('createdAt', ascending: false)
+          .limit(50);
+
+      for (final m in rows) {
+        final serverId = m['id'] as String;
+        final meta = m['metadata'];
+        await _localDb.chatMessagesBox.put(
+          serverId,
+          LocalChatMessage(
+            messageId: serverId,
+            roomId: roomId,
+            text: (m['text'] ?? '') as String,
+            senderId: (m['senderId'] ?? '') as String,
+            createdAt: (m['createdAt'] ?? m['time'] ?? '') as String,
+            type: (m['type'] ?? 'text') as String,
+            isPending: false,
+            mediaUrl: m['media_url'] as String?,
+            fileName: m['file_name'] as String?,
+            fileSize: (m['file_size'] as num?)?.toInt(),
+            linkTitle: m['linkTitle'] as String?,
+            linkSubtitle: m['linkSubtitle'] as String?,
+            linkTargetRoute: m['linkTargetRoute'] as String?,
+            metadataJson: meta is Map
+                ? jsonEncode(meta)
+                : (meta is String ? meta : null),
+          ),
+        );
+      }
+      if (rows.isNotEmpty) {
+        _notifyLocalChange(userId);
+      }
+      return rows.length >= 50;
+    } catch (e) {
+      debugPrint('[ChatRepository] loadOlderMessages error: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> setTyping(String roomId, bool isTyping) async {
+    final userId = _supabase.auth.currentUser?.id;
+    final channel = _roomChannel;
+    if (userId == null || channel == null || _activeRoomId != roomId) return;
+    try {
+      await channel.track({
+        'user_id': userId,
+        'status': 'viewing',
+        'typing': isTyping,
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Stream<bool> isPeerTypingStream(String roomId) async* {
+    yield _typingUsersByRoom[roomId]?.isNotEmpty ?? false;
+    await for (final map in _typingController.stream) {
+      if (map.containsKey(roomId)) {
+        yield map[roomId]!;
+      }
     }
   }
 }

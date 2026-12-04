@@ -75,6 +75,7 @@ class _EditCaptionOverlayState extends State<EditCaptionOverlay> {
                 ],
               ),
               child: TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: _controller,
                 focusNode: _focusNode,
                 textAlign: TextAlign.center,

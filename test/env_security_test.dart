@@ -30,6 +30,11 @@ void main() {
         isNull,
         reason: 'IMAGEKIT_PRIVATE_KEY must not exist in client environment',
       );
+      expect(
+        dotenv.env['GEMINI_API_KEY'],
+        isNull,
+        reason: 'GEMINI_API_KEY must not exist in client environment',
+      );
 
       // Verify public configuration is populated
       expect(Env.supabaseUrl, isNotEmpty);
@@ -44,6 +49,7 @@ void main() {
           'MUX_TOKEN_SECRET': 'mux_secret_prohibited',
           'CLOUDINARY_API_SECRET': 'cloudinary_secret_prohibited',
           'IMAGEKIT_PRIVATE_KEY': 'imagekit_private_prohibited',
+          'GEMINI_API_KEY': 'gemini_secret_prohibited',
           'SUPABASE_URL': 'https://custom-test.supabase.co',
         },
       );
@@ -60,6 +66,7 @@ void main() {
       expect(dotenv.env['MUX_TOKEN_SECRET'], isNull);
       expect(dotenv.env['CLOUDINARY_API_SECRET'], isNull);
       expect(dotenv.env['IMAGEKIT_PRIVATE_KEY'], isNull);
+      expect(dotenv.env['GEMINI_API_KEY'], isNull);
       expect(Env.supabaseUrl, equals('https://custom-test.supabase.co'));
     });
   });

@@ -216,6 +216,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 const SizedBox(width: 14),
                 Expanded(
                   child: TextField(
+                    textCapitalization: TextCapitalization.words,
                     controller: _nameController,
                     style: TextStyle(color: colors.textPrimary, fontSize: 16),
                     cursorColor: colors.questBlue,
@@ -307,6 +308,7 @@ class _CreateGroupScreenState extends ConsumerState<CreateGroupScreen> {
                 border: Border.all(color: colors.border),
               ),
               child: TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: _searchController,
                 style: TextStyle(color: colors.textPrimary, fontSize: 14),
                 cursorColor: colors.questBlue,

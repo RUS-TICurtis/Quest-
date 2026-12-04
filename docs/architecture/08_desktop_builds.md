@@ -1,8 +1,8 @@
 # Desktop (Windows) Build Architecture & Packaging Guide
 
-_Last Modified: 2026-12-03_
+_Last Modified: 2026-12-04_
 
-This document specifies the Windows desktop configuration, build script, and packaging pipeline for Quest, aligned with the `Genesis_Player-flutter` reference architecture.
+This document specifies the Windows desktop configuration, build script, and packaging pipeline for Quest.
 
 ---
 
@@ -13,7 +13,9 @@ Quest supports native Windows compilation (`windows/`) alongside Android and iOS
 ### Platform Adaptations
 Mobile-only hardware features and services are conditionally guarded to ensure safe desktop runtime:
 - **Local Notifications (`AppNotificationService`)**: Bypasses Android/Darwin notification channel initialization on Windows.
-- **Authentication (`AuthRepository`)**: Uses browser-based OAuth (`_client.auth.signInWithOAuth(OAuthProvider.google)`) on Windows and desktop rather than native Android/iOS Google Sign-In SDK.
+- **Authentication (`AuthRepository` & `desktop_oauth_server.dart`)**: Uses a local loopback HTTP callback server (`http://127.0.0.1:<port>/auth/callback`) with `signInWithOAuth(OAuthProvider.google)` and `getSessionFromUrl()` on Windows, macOS, and Linux rather than native Android/iOS Google Sign-In SDK.
+- **Permissions (`QuestStageAudioService` & `CallController`)**: Guards `permission_handler` mobile runtime prompts to Android/iOS so Windows uses native OS microphone/camera privacy controls for Agora RTC Stages and 1:1 calls.
+- **Media Compression (`MediaCompressor`)**: Bypasses mobile-only `v_video_compressor` / `flutter_image_compress` on Windows and uploads directly.
 
 ---
 
@@ -57,6 +59,6 @@ The release pipeline is automated through `build_windows.ps1`.
 ### Pipeline Stages
 1. **Verification (`flutter analyze`)**: Ensures zero errors and zero warnings before compilation.
 2. **Flutter Windows Release Build (`flutter build windows --release`)**: Compiles native C++ runner, Flutter engine, and Dart AOT snapshots into `build\windows\x64\runner\Release\`.
-3. **Portable Distribution Directory**: Copies runtime binaries (`quest.exe`), Flutter libraries, plugins (`flutter_inappwebview`, `record_windows`, `url_launcher_windows`), and data assets into `dist\quest_windows_portable\`, stripping unnecessary `.pdb` debug symbols to minimize file size.
-4. **Archive Generation**: Compresses portable distribution into `dist\quest_windows_portable.zip`.
-5. **MSIX Packaging (Optional)**: Executes `dart run msix:create` to produce a signed, sideloadable `.msix` installer in `dist\`.
+3. **Portable Distribution Directory**: Copies runtime binaries (`quest.exe`), Flutter libraries, plugins, and data assets into `build\windows_dist\Quest_Windows_Portable\`, stripping `.pdb` debug symbols and unused optional Agora AI/beauty/extension DLLs to minimize file size.
+4. **Archive Generation**: Compresses portable distribution into `build\windows_dist\Quest_Windows_x64_Portable.zip`.
+5. **MSIX Packaging (Optional)**: Executes `dart run msix:create` to produce a signed, sideloadable `.msix` installer in `build\windows_dist\`.

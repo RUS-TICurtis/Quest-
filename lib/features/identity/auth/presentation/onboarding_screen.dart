@@ -204,6 +204,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         SizedBox(height: 40),
         TextField(
+          textCapitalization: TextCapitalization.words,
           controller: _nameController,
           autofocus: true,
           style: TextStyle(color: context.colors.textPrimary, fontSize: 16),
@@ -212,6 +213,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         ),
         SizedBox(height: 16),
         TextField(
+          textCapitalization: TextCapitalization.none,
           controller: _usernameController,
           autocorrect: false,
           maxLength: UsernameRules.maxLength,

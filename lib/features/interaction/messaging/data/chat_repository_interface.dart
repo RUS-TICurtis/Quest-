@@ -37,7 +37,7 @@ abstract class ChatRepository {
     String? description,
     String? avatarUrl,
   });
-  Future<void> sendVoiceNote(String threadId);
+  Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5});
   Future<void> markThreadRead(String threadId);
   Future<void> markThreadUnread(String threadId);
   Future<void> togglePinThread(String threadId);
@@ -68,4 +68,9 @@ abstract class ChatRepository {
     required String threadId,
     required String messageId,
   });
+  Future<void> openRoom(String roomId);
+  Future<void> closeRoom(String roomId);
+  Future<bool> loadOlderMessages(String roomId);
+  Future<void> setTyping(String roomId, bool isTyping);
+  Stream<bool> isPeerTypingStream(String roomId);
 }

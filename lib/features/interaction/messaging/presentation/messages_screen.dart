@@ -81,6 +81,7 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
                 border: Border.all(color: context.colors.border),
               ),
               child: TextField(
+                textCapitalization: TextCapitalization.sentences,
                 style: TextStyle(color: context.colors.textPrimary, fontSize: 14),
                 cursorColor: context.colors.questBlue,
                 onChanged: (val) {

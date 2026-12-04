@@ -542,6 +542,7 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
               children: [
                 Expanded(
                   child: TextField(
+                    textCapitalization: TextCapitalization.sentences,
                     controller: textCtrl,
                     autofocus: true,
                     style: const TextStyle(color: Colors.white, fontSize: 14),

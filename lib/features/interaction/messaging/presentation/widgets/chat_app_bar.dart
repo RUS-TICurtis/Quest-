@@ -24,6 +24,8 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback onMutePressed;
   final VoidCallback onClearHistoryPressed;
   final VoidCallback onDeleteChatPressed;
+  final VoidCallback? onInfoPressed;
+  final bool isPeerTyping;
 
   const ChatAppBar({
     super.key,
@@ -44,7 +46,70 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.onMutePressed,
     required this.onClearHistoryPressed,
     required this.onDeleteChatPressed,
+    this.onInfoPressed,
+    this.isPeerTyping = false,
   });
+
+  void _handleProfileOrInfoTap(BuildContext context) {
+    HapticFeedback.lightImpact();
+    if (isAi) {
+      context.push('/connect/ai_coach');
+      return;
+    }
+    if (!thread.isGroup &&
+        !thread.isChannel &&
+        thread.otherUserId != null &&
+        thread.otherUserId!.isNotEmpty) {
+      context.push('/profile/${thread.otherUserId}');
+      return;
+    }
+    if (onInfoPressed != null) {
+      onInfoPressed!.call();
+      return;
+    }
+    final colors = context.colors;
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: colors.surface,
+        title: Text(
+          thread.title,
+          style: TextStyle(color: colors.textPrimary, fontWeight: FontWeight.w700),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (thread.isGroup || thread.isChannel)
+              Text(
+                '${thread.isChannel ? "Channel" : "Group"} • ${thread.memberCount ?? 1} members',
+                style: TextStyle(color: colors.textSecondary, fontSize: 14),
+              )
+            else if (thread.userHandle != null && thread.userHandle!.isNotEmpty)
+              Text(
+                thread.userHandle!,
+                style: TextStyle(color: colors.textSecondary, fontSize: 14),
+              ),
+            if (thread.subtitle.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                thread.subtitle,
+                style: TextStyle(color: colors.textMuted, fontSize: 13),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: Text('Close', style: TextStyle(color: colors.questBlue)),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -65,6 +130,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         title: TextField(
           controller: searchController,
           autofocus: true,
+          textCapitalization: TextCapitalization.sentences,
           style: TextStyle(color: colors.textPrimary, fontSize: 16),
           cursorColor: primaryColor,
           decoration: InputDecoration(
@@ -119,10 +185,12 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
       );
     }
 
-    final avatarColor = isAi ? primaryColor : const Color(0xFF6C5CE7);
+    final avatarColor = isAi ? primaryColor : colors.auroraPurple;
     String statusSubtitle = 'online';
     if (isAi) {
       statusSubtitle = 'bot';
+    } else if (isPeerTyping) {
+      statusSubtitle = 'typing...';
     } else if (thread.isGroup) {
       statusSubtitle = '${thread.memberCount ?? 120} members';
     } else if (thread.isChannel) {
@@ -148,17 +216,7 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
         },
       ),
       title: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          if (isAi) {
-            context.push('/connect/ai_coach');
-            return;
-          }
-          if (thread.isGroup || thread.isChannel) {
-            return;
-          }
-          context.push('/profile/${thread.id}');
-        },
+        onTap: () => _handleProfileOrInfoTap(context),
         borderRadius: BorderRadius.circular(8),
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 4),
@@ -241,11 +299,11 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                     Text(
                       statusSubtitle,
                       style: TextStyle(
-                        color: (thread.isOnline || isAi)
+                        color: (isPeerTyping || thread.isOnline || isAi)
                             ? primaryColor
                             : colors.textMuted,
                         fontSize: 12,
-                        fontWeight: (thread.isOnline || isAi)
+                        fontWeight: (isPeerTyping || thread.isOnline || isAi)
                             ? FontWeight.w500
                             : FontWeight.normal,
                       ),
@@ -282,7 +340,9 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
           onSelected: (val) {
             HapticFeedback.lightImpact();
-            if (val == 'Mute') {
+            if (val == 'Profile') {
+              _handleProfileOrInfoTap(context);
+            } else if (val == 'Mute') {
               onMutePressed();
             } else if (val == 'Clear') {
               onClearHistoryPressed();
@@ -291,6 +351,17 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
             }
           },
           itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'Profile',
+              child: Text(
+                isAi
+                    ? 'AI Coach info'
+                    : (thread.isGroup || thread.isChannel)
+                    ? 'Room info'
+                    : 'View profile',
+                style: TextStyle(color: colors.textPrimary),
+              ),
+            ),
             PopupMenuItem(
               value: 'Mute',
               child: Text(
@@ -305,13 +376,14 @@ class ChatAppBar extends StatelessWidget implements PreferredSizeWidget {
                 style: TextStyle(color: colors.textPrimary),
               ),
             ),
-            const PopupMenuItem(
-              value: 'Delete',
-              child: Text(
-                'Delete chat',
-                style: TextStyle(color: AppColors.crimson),
+            if (!isAi)
+              const PopupMenuItem(
+                value: 'Delete',
+                child: Text(
+                  'Delete chat',
+                  style: TextStyle(color: AppColors.crimson),
+                ),
               ),
-            ),
           ],
         ),
       ],

@@ -60,3 +60,25 @@ export async function verifyAuth(
   }
   return user;
 }
+
+/**
+ * Verifies that an internal/cron Edge Function is invoked either with the
+ * Supabase service-role Bearer token or a matching `x-cron-secret` header.
+ * Rejects unauthenticated or anon-key callers.
+ */
+export function verifyCronOrServiceSecret(req: Request): void {
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  const headerSecret = req.headers.get("x-cron-secret");
+  if (cronSecret && headerSecret && headerSecret === cronSecret) {
+    return;
+  }
+
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (serviceKey && token && token === serviceKey) {
+    return;
+  }
+
+  throw new Error("Unauthorized: missing valid service-role or cron secret");
+}

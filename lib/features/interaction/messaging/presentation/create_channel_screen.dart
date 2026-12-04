@@ -169,6 +169,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               child: TextField(
+                textCapitalization: TextCapitalization.words,
                 controller: _nameController,
                 style: TextStyle(color: colors.textPrimary, fontSize: 15),
                 cursorColor: colors.questBlue,
@@ -211,6 +212,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
                   const SizedBox(width: 4),
                   Expanded(
                     child: TextField(
+                      textCapitalization: TextCapitalization.none,
                       controller: _handleController,
                       style: TextStyle(color: colors.textPrimary, fontSize: 15),
                       cursorColor: colors.questBlue,
@@ -252,6 +254,7 @@ class _CreateChannelScreenState extends ConsumerState<CreateChannelScreen> {
               ),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
               child: TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: _descriptionController,
                 maxLines: 4,
                 minLines: 3,

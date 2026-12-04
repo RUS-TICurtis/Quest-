@@ -2,6 +2,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:quest/core/env/env.dart';
+import 'package:quest/features/identity/auth/data/desktop_oauth_server_stub.dart'
+    if (dart.library.io) 'package:quest/features/identity/auth/data/desktop_oauth_server.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -138,11 +140,15 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<AuthResponse?> signInWithGoogleNative() async {
-    if (kIsWeb ||
-        defaultTargetPlatform == TargetPlatform.windows ||
-        defaultTargetPlatform == TargetPlatform.linux) {
+    if (kIsWeb) {
       await _client.auth.signInWithOAuth(OAuthProvider.google);
       return null;
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.linux ||
+        defaultTargetPlatform == TargetPlatform.macOS) {
+      return signInWithGoogleDesktopOAuth(_client);
     }
 
     final webClientId = Env.googleWebClientId;

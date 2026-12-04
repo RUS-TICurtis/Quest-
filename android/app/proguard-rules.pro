@@ -23,6 +23,10 @@
 -keep class io.supabase.** { *; }
 -keep class com.goterl.** { *; }
 
+# Agora RTC SDK (prevent R8/ProGuard obfuscation of JNI classes)
+-keep class io.agora.** { *; }
+-dontwarn io.agora.**
+
 # Flutter Play Core / Deferred Components (not used, suppress R8 missing class warnings)
 -dontwarn com.google.android.play.core.splitcompat.SplitCompatApplication
 -dontwarn com.google.android.play.core.splitinstall.SplitInstallException

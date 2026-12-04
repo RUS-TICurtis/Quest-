@@ -109,6 +109,7 @@ class _AddContactDialogState extends State<AddContactDialog> {
           ),
           const SizedBox(height: 14),
           TextField(
+            textCapitalization: TextCapitalization.none,
             controller: _controller,
             style: TextStyle(color: colors.textPrimary, fontSize: 14.5),
             cursorColor: colors.questBlue,

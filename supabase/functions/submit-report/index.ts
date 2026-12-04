@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.39.0";
+import { verifyAuth } from "../_shared/supabase.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -17,12 +18,19 @@ Deno.serve(async (req) => {
   }
 
   try {
+    const user = await verifyAuth(req);
+    if (user.is_anonymous) {
+      return new Response(JSON.stringify({ error: "Forbidden: authenticated account required" }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+        status: 403,
+      });
+    }
+
     const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
     const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
     const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
     const {
-      firebaseUid,
       targetId,
       targetType,
       reported_user_id,
@@ -34,8 +42,11 @@ Deno.serve(async (req) => {
       evidence, // Array of { mediaUrl, mediaType }
     } = await req.json();
 
+    // Always bind reporter to the verified JWT user (prevent spoofing)
+    const firebaseUid = user.id as string;
+
     // Validate required fields
-    if (!firebaseUid || !targetType || !reason) {
+    if (!targetType || !reason) {
       return new Response(JSON.stringify({ error: "Missing required fields" }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
         status: 400,

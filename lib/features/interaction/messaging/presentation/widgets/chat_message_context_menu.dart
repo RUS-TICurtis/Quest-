@@ -10,6 +10,8 @@ class ChatMessageContextMenu extends StatelessWidget {
   final ValueChanged<String> onReaction;
   final VoidCallback onReply;
   final VoidCallback? onEdit;
+  final VoidCallback onForward;
+  final VoidCallback? onMoreReactions;
   final VoidCallback onCopy;
   final VoidCallback onPin;
   final VoidCallback onSelect;
@@ -21,6 +23,8 @@ class ChatMessageContextMenu extends StatelessWidget {
     required this.onReaction,
     required this.onReply,
     this.onEdit,
+    required this.onForward,
+    this.onMoreReactions,
     required this.onCopy,
     required this.onPin,
     required this.onSelect,
@@ -33,6 +37,8 @@ class ChatMessageContextMenu extends StatelessWidget {
     required ValueChanged<String> onReaction,
     required VoidCallback onReply,
     VoidCallback? onEdit,
+    required VoidCallback onForward,
+    VoidCallback? onMoreReactions,
     required VoidCallback onCopy,
     required VoidCallback onPin,
     required VoidCallback onSelect,
@@ -60,6 +66,16 @@ class ChatMessageContextMenu extends StatelessWidget {
             ? () {
                 Navigator.pop(ctx);
                 onEdit();
+              }
+            : null,
+        onForward: () {
+          Navigator.pop(ctx);
+          onForward();
+        },
+        onMoreReactions: onMoreReactions != null
+            ? () {
+                Navigator.pop(ctx);
+                onMoreReactions();
               }
             : null,
         onCopy: () {
@@ -105,23 +121,44 @@ class ChatMessageContextMenu extends StatelessWidget {
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: ['❤️', '👍', '🔥', '😂', '👏', '🚀', '🎉'].map((
-                emoji,
-              ) {
-                return GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    onReaction(emoji);
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text(
-                      emoji,
-                      style: const TextStyle(fontSize: 26),
+              children: [
+                ...['❤️', '👍', '🔥', '😂', '👏', '🚀', '🎉'].map((
+                  emoji,
+                ) {
+                  return GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onReaction(emoji);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        emoji,
+                        style: const TextStyle(fontSize: 26),
+                      ),
+                    ),
+                  );
+                }),
+                if (onMoreReactions != null)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      onMoreReactions!();
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: colors.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        LucideIcons.plus,
+                        color: colors.textSecondary,
+                        size: 18,
+                      ),
                     ),
                   ),
-                );
-              }).toList(),
+              ],
             ),
           ),
 
@@ -148,6 +185,14 @@ class ChatMessageContextMenu extends StatelessWidget {
               ),
               onTap: onEdit,
             ),
+          ListTile(
+            leading: Icon(LucideIcons.forward, color: colors.textSecondary),
+            title: Text(
+              'Forward',
+              style: TextStyle(color: colors.textPrimary),
+            ),
+            onTap: onForward,
+          ),
           ListTile(
             leading: Icon(LucideIcons.copy, color: colors.textSecondary),
             title: Text(

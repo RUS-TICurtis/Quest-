@@ -57,6 +57,7 @@ class _CreatePollDialogState extends State<CreatePollDialog> {
         mainAxisSize: MainAxisSize.min,
         children: [
           TextField(
+            textCapitalization: TextCapitalization.sentences,
             controller: _questionCtrl,
             style: TextStyle(color: colors.textPrimary),
             decoration: InputDecoration(
@@ -66,6 +67,7 @@ class _CreatePollDialogState extends State<CreatePollDialog> {
           ),
           const SizedBox(height: 12),
           TextField(
+            textCapitalization: TextCapitalization.sentences,
             controller: _opt1Ctrl,
             style: TextStyle(color: colors.textPrimary),
             decoration: InputDecoration(
@@ -75,6 +77,7 @@ class _CreatePollDialogState extends State<CreatePollDialog> {
           ),
           const SizedBox(height: 8),
           TextField(
+            textCapitalization: TextCapitalization.sentences,
             controller: _opt2Ctrl,
             style: TextStyle(color: colors.textPrimary),
             decoration: InputDecoration(

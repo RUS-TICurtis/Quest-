@@ -1,38 +1,23 @@
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-// ignore_for_file: implementation_imports
-
 import 'dart:convert';
+
+import 'package:emojis/emoji.dart';
 import 'package:flutter/material.dart';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
-import 'package:emoji_picker_flutter/src/emoji_picker_internal_utils.dart';
-import 'package:emoji_picker_flutter/locales/default_emoji_set_locale.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/emoji_picker_helpers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
-/// A themed, app-wide emoji picker backed by [emoji_picker_flutter].
+/// A lightweight, Quest-themed emoji picker powered by `emojis` (Unicode 18.0).
 ///
-/// Styled similarly to the ProVideoEditorScreen's emoji picker with
-/// ButtonMode.CUPERTINO and a dark/black theme.
-///
-/// Refined with persistent custom skin tone selection on first tap,
-/// and long press fallback for changing preferences.
-///
-/// **Usage:**
-/// ```dart
-/// if (_showEmojiPicker)
-///   AppEmojiPicker(
-///     textEditingController: _textEditingController,
-///     onEmojiSelected: (emoji) => setState(() => _text += emoji),
-///   )
-/// ```
+/// Features:
+/// - 9 standard Unicode categories + persisted Recents
+/// - Live keyword search via `Emoji.byKeyword`
+/// - Long-press skin-tone selector with persisted preferences
+/// - Cursor-aware insertion & grapheme-safe backspace for [textEditingController]
 class AppEmojiPicker extends StatefulWidget {
-  /// Called with the raw emoji string (e.g. "😀") when the user taps one.
   final ValueChanged<String> onEmojiSelected;
-
-  /// Optional text controller to automatically handle insertions and backspaces.
   final TextEditingController? textEditingController;
-
-  /// Height of the picker widget. Defaults to 300.
   final double height;
 
   const AppEmojiPicker({
@@ -47,17 +32,27 @@ class AppEmojiPicker extends StatefulWidget {
 }
 
 class _AppEmojiPickerState extends State<AppEmojiPicker> {
-  bool _isLoaded = false;
-  Map<String, String> _preferredSkinTones = {};
-  EmojiViewState? _currentPickerState;
-  AppCustomSearchViewState? _currentSearchViewState;
+  static const _recentPrefsKey = 'quest_recent_emojis_v1';
+  static const _skinPrefsKey = 'quest_emoji_skin_tones_v1';
+  static final Map<EmojiGroup, List<Emoji>> _groupCache = {};
 
-  final List<String> _skinToneModifiers = [
-    '🏻', // Type-1-2 (\u{1F3FB})
-    '🏼', // Type-3 (\u{1F3FC})
-    '🏽', // Type-4 (\u{1F3FD})
-    '🏾', // Type-5 (\u{1F3FE})
-    '🏿', // Type-6 (\u{1F3FF})
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  int _selectedCategoryIndex = 1; // Default to Smileys
+  List<String> _recentEmojis = [];
+  Map<String, String> _skinPreferences = {};
+
+  static const _categories = <({String label, IconData icon, EmojiGroup? group})>[
+    (label: 'Recent', icon: LucideIcons.clock, group: null),
+    (label: 'Smileys', icon: LucideIcons.smile, group: EmojiGroup.smileysEmotion),
+    (label: 'People', icon: LucideIcons.user, group: EmojiGroup.peopleBody),
+    (label: 'Animals', icon: LucideIcons.pawPrint, group: EmojiGroup.animalsNature),
+    (label: 'Food', icon: LucideIcons.utensils, group: EmojiGroup.foodDrink),
+    (label: 'Travel', icon: LucideIcons.plane, group: EmojiGroup.travelPlaces),
+    (label: 'Activities', icon: LucideIcons.trophy, group: EmojiGroup.activities),
+    (label: 'Objects', icon: LucideIcons.lightbulb, group: EmojiGroup.objects),
+    (label: 'Symbols', icon: LucideIcons.heart, group: EmojiGroup.symbols),
+    (label: 'Flags', icon: LucideIcons.flag, group: EmojiGroup.flags),
   ];
 
   @override
@@ -66,452 +61,277 @@ class _AppEmojiPickerState extends State<AppEmojiPicker> {
     _loadPreferences();
   }
 
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadPreferences() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final jsonStr = prefs.getString('app_emoji_skin_tone_preferences');
-      if (jsonStr != null) {
-        final Map<String, dynamic> data = json.decode(jsonStr) as Map<String, dynamic>;
-        setState(() {
-          _preferredSkinTones = data.map((key, value) => MapEntry(key, value.toString()));
-          _isLoaded = true;
-        });
-      } else {
-        setState(() {
-          _isLoaded = true;
-        });
+      final recents = prefs.getStringList(_recentPrefsKey) ?? const [];
+      final skinRaw = prefs.getString(_skinPrefsKey);
+      Map<String, String> skins = {};
+      if (skinRaw != null && skinRaw.isNotEmpty) {
+        skins = Map<String, String>.from(jsonDecode(skinRaw) as Map);
       }
-    } catch (e) {
-      debugPrint('Error loading emoji preferences: $e');
+      if (!mounted) return;
       setState(() {
-        _isLoaded = true;
+        _recentEmojis = List<String>.from(recents);
+        _skinPreferences = skins;
+        if (_recentEmojis.isNotEmpty) {
+          _selectedCategoryIndex = 0;
+        }
       });
-    }
+    } catch (_) {}
   }
 
-  Future<void> _savePreference(String baseEmoji, String skinTonedEmoji) async {
-    setState(() {
-      _preferredSkinTones[baseEmoji] = skinTonedEmoji;
-    });
-
-    // Update the CategoryEmoji grid in place to immediately shift the cell's visually rendered emoji
-    final pickerState = _currentPickerState;
-    if (pickerState != null) {
-      for (var i = 0; i < pickerState.categoryEmoji.length; i++) {
-        final categoryEmoji = pickerState.categoryEmoji[i];
-        final emojiList = categoryEmoji.emoji;
-        for (var j = 0; j < emojiList.length; j++) {
-          final currentEmoji = emojiList[j];
-          if (_getBaseEmoji(currentEmoji.emoji) == baseEmoji) {
-            emojiList[j] = currentEmoji.copyWith(emoji: skinTonedEmoji);
-          }
-        }
-      }
-    }
-
-    // Update the active search view results list in place if active
-    final searchViewState = _currentSearchViewState;
-    if (searchViewState != null) {
-      for (var i = 0; i < searchViewState.results.length; i++) {
-        final currentEmoji = searchViewState.results[i];
-        if (_getBaseEmoji(currentEmoji.emoji) == baseEmoji) {
-          searchViewState.results[i] = currentEmoji.copyWith(emoji: skinTonedEmoji);
-          searchViewState.links[skinTonedEmoji] = LayerLink();
-        }
-      }
-      // Trigger repaint of search results
-      searchViewState.setState(() {});
-    }
-
+  Future<void> _recordRecent(String char) async {
+    final next = [char, ..._recentEmojis.where((e) => e != char)].take(24).toList();
+    setState(() => _recentEmojis = next);
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString('app_emoji_skin_tone_preferences', json.encode(_preferredSkinTones));
-    } catch (e) {
-      debugPrint('Error saving emoji preferences: $e');
+      await prefs.setStringList(_recentPrefsKey, next);
+    } catch (_) {}
+  }
+
+  Future<void> _saveSkinTone(String baseChar, String modifiedChar) async {
+    setState(() => _skinPreferences[baseChar] = modifiedChar);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_skinPrefsKey, jsonEncode(_skinPreferences));
+    } catch (_) {}
+  }
+
+  void _handleSelect(String char) {
+    HapticFeedback.selectionClick();
+    final ctrl = widget.textEditingController;
+    if (ctrl != null) {
+      final text = ctrl.text;
+      final selection = ctrl.selection;
+      final start = selection.isValid ? selection.start : text.length;
+      final end = selection.isValid ? selection.end : text.length;
+      final updated = text.replaceRange(start, end, char);
+      ctrl.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(offset: start + char.length),
+      );
     }
+    _recordRecent(char);
+    widget.onEmojiSelected(char);
   }
 
-  bool _hasSkinToneModifier(String text) {
-    for (final modifier in _skinToneModifiers) {
-      if (text.contains(modifier)) return true;
-    }
-    return false;
-  }
+  void _handleBackspace() {
+    final ctrl = widget.textEditingController;
+    if (ctrl == null || ctrl.text.isEmpty) return;
+    HapticFeedback.selectionClick();
+    final text = ctrl.text;
+    final selection = ctrl.selection;
+    final start = (selection.isValid ? selection.start : text.length).clamp(0, text.length);
+    final end = (selection.isValid ? selection.end : text.length).clamp(0, text.length);
 
-  String _getBaseEmoji(String text) {
-    final emojiObj = Emoji(text, '');
-    final internalUtils = EmojiPickerInternalUtils();
-    return internalUtils.removeSkinTone(emojiObj).emoji;
-  }
-
-  List<CategoryEmoji> _getCustomEmojiSet(Locale locale) {
-    final defaultSet = getDefaultEmojiLocale(locale);
-    return defaultSet.map((categoryEmoji) {
-      final updatedEmojis = categoryEmoji.emoji.map((emoji) {
-        final base = _getBaseEmoji(emoji.emoji);
-        if (_preferredSkinTones.containsKey(base)) {
-          final preferred = _preferredSkinTones[base]!;
-          return emoji.copyWith(emoji: preferred);
-        }
-        return emoji;
-      }).toList();
-      return CategoryEmoji(categoryEmoji.category, updatedEmojis);
-    }).toList();
-  }
-
-  void _selectEmoji(String emojiStr) {
-    if (widget.textEditingController != null) {
-      final controller = widget.textEditingController!;
-      final value = controller.value;
-      final start = value.selection.start;
-      final end = value.selection.end;
-
-      if (start < 0 || end < 0) {
-        controller.text = controller.text + emojiStr;
-        controller.selection = TextSelection.collapsed(offset: controller.text.length);
-      } else {
-        final newText = value.text.replaceRange(start, end, emojiStr);
-        controller.value = value.copyWith(
-          text: newText,
-          selection: TextSelection.collapsed(offset: start + emojiStr.length),
-        );
-      }
-    }
-
-    widget.onEmojiSelected(emojiStr);
-  }
-
-  void _handleEmojiSelected(Category? category, Emoji emoji) {
-    final rawEmoji = emoji.emoji;
-    final supportsSkinTone = emoji.hasSkinTone;
-
-    if (!supportsSkinTone) {
-      _selectEmoji(rawEmoji);
+    if (start != end) {
+      final lo = start < end ? start : end;
+      final hi = start < end ? end : start;
+      final updated = text.replaceRange(lo, hi, '');
+      ctrl.value = TextEditingValue(
+        text: updated,
+        selection: TextSelection.collapsed(offset: lo),
+      );
       return;
     }
 
-    final hasModifier = _hasSkinToneModifier(rawEmoji);
-    final baseEmoji = _getBaseEmoji(rawEmoji);
-
-    // Check if the tap came from the native long-press popup dialog
-    final stackTraceStr = StackTrace.current.toString();
-    final isFromPopup = stackTraceStr.contains('_onSkinTonedEmojiSelected') ||
-                        stackTraceStr.contains('SkinToneOverlay') ||
-                        stackTraceStr.contains('skin_tone_overlay');
-
-    if (isFromPopup || (hasModifier && rawEmoji != _preferredSkinTones[baseEmoji])) {
-      // User chose a specific variant (or default/yellow) from the native long-press popup,
-      // or clicked a new variant from a sheet.
-      _savePreference(baseEmoji, rawEmoji);
-      _selectEmoji(rawEmoji);
-      return;
-    }
-
-    // It's the base emoji (e.g. yellow thumbs up)
-    if (_preferredSkinTones.containsKey(baseEmoji)) {
-      final preferred = _preferredSkinTones[baseEmoji]!;
-      _selectEmoji(preferred);
-    } else {
-      // First time selecting this skin-tone emoji!
-      _showSkinToneBottomSheet(context, baseEmoji);
-    }
-  }
-
-  void _showSkinToneBottomSheet(BuildContext context, String baseEmoji) {
-    final utils = EmojiPickerUtils();
-    final baseEmojiObj = Emoji(baseEmoji, '');
-
-    final variants = [
-      baseEmoji,
-      utils.applySkinTone(baseEmojiObj, SkinTone.light).emoji,
-      utils.applySkinTone(baseEmojiObj, SkinTone.mediumLight).emoji,
-      utils.applySkinTone(baseEmojiObj, SkinTone.medium).emoji,
-      utils.applySkinTone(baseEmojiObj, SkinTone.mediumDark).emoji,
-      utils.applySkinTone(baseEmojiObj, SkinTone.dark).emoji,
-    ];
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black54,
-      builder: (context) {
-        return Container(
-          decoration: BoxDecoration(
-            color: context.colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
-                blurRadius: 16,
-                spreadRadius: 4,
-              ),
-            ],
-            border: Border.all(
-              color: context.colors.border,
-              width: 0.5,
-            ),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Text(
-                'Choose Skin Tone',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.3,
-                  color: context.colors.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'This will be saved as your default. Long press to change it later.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: context.colors.textMuted,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: variants.map((variant) {
-                  return Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 4),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            onTap: () {
-                              Navigator.pop(context);
-                              _savePreference(baseEmoji, variant);
-                              _selectEmoji(variant);
-                            },
-                            borderRadius: BorderRadius.circular(16),
-                            hoverColor: context.colors.questBlue.withValues(alpha: 0.1),
-                            highlightColor: context.colors.questBlue.withValues(alpha: 0.15),
-                            splashColor: context.colors.questBlue.withValues(alpha: 0.1),
-                            child: Container(
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                border: Border.all(
-                                  color: context.colors.border,
-                                  width: 1,
-                                ),
-                                color: context.colors.surface.withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: Text(
-                                variant,
-                                style: const TextStyle(fontSize: 30),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 12),
-            ],
-          ),
-        );
-      },
+    if (start <= 0) return;
+    final before = text.substring(0, start);
+    final after = text.substring(start);
+    final trimmedBefore = before.characters.skipLast(1).toString();
+    ctrl.value = TextEditingValue(
+      text: '$trimmedBefore$after',
+      selection: TextSelection.collapsed(offset: trimmedBefore.length),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    // Fallback widget if mapping preferences are not loaded yet
-    if (!_isLoaded) {
-      return SizedBox(
-        height: widget.height,
-        child: Center(
-          child: CircularProgressIndicator(
-            valueColor: AlwaysStoppedAnimation<Color>(context.colors.questBlue),
-          ),
-        ),
-      );
+  List<Emoji> _currentEmojis() {
+    if (_searchQuery.trim().isNotEmpty) {
+      return EmojiPickerHelpers.search(_searchQuery);
     }
+    final cat = _categories[_selectedCategoryIndex];
+    if (cat.group == null) {
+      return _recentEmojis
+          .map(
+            (c) =>
+                Emoji.byChar(c) ??
+                Emoji(
+                  name: c,
+                  char: c,
+                  shortName: c,
+                  emojiGroup: EmojiGroup.smileysEmotion,
+                  emojiSubgroup: EmojiSubgroup.faceSmiling,
+                ),
+          )
+          .toList();
+    }
+    return _groupCache.putIfAbsent(
+      cat.group!,
+      () => Emoji.byGroup(cat.group!)
+          .where((e) => Emoji.stabilize(e.char, skin: true, gender: false) == e.char)
+          .toList(),
+    );
+  }
 
-    return SizedBox(
-      height: widget.height,
-      child: EmojiPicker(
-        onEmojiSelected: _handleEmojiSelected,
-        customWidget: (config, state, showSearchBar) {
-          _currentPickerState = state;
-          return DefaultEmojiPickerView(config, state, showSearchBar);
-        },
-        onBackspacePressed: () {
-          if (widget.textEditingController != null) {
-            final controller = widget.textEditingController!;
-            final text = controller.value.text;
-            var cursorPosition = controller.selection.base.offset;
+  void _showSkinToneMenu(BuildContext context, Emoji emoji) {
+    final variants = EmojiPickerHelpers.skinToneVariants(emoji);
+    if (variants.length <= 1) return;
 
-            if (cursorPosition < 0) {
-              controller.selection = TextSelection.collapsed(offset: text.length);
-              cursorPosition = text.length;
-            }
-
-            if (cursorPosition > 0) {
-              final selection = controller.value.selection;
-              final newTextBeforeCursor =
-                  selection.textBefore(text).characters.skipLast(1).toString();
-              controller.value = controller.value.copyWith(
-                text: newTextBeforeCursor + selection.textAfter(text),
-                selection: TextSelection.fromPosition(
-                  TextPosition(offset: newTextBeforeCursor.length),
+    showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: context.colors.surface,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        content: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: variants.map((v) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onTap: () {
+                  Navigator.of(dialogCtx).pop();
+                  _saveSkinTone(emoji.char, v);
+                  _handleSelect(v);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Text(v, style: const TextStyle(fontSize: 26)),
                 ),
               );
-            }
-          }
-        },
-        config: Config(
-          checkPlatformCompatibility: false,
-          emojiSet: _getCustomEmojiSet,
-          emojiViewConfig: EmojiViewConfig(
-            buttonMode: ButtonMode.CUPERTINO,
-            backgroundColor: context.colors.background,
-          ),
-          categoryViewConfig: CategoryViewConfig(
-            indicatorColor: context.colors.questBlue,
-            iconColorSelected: context.colors.questBlue,
-            iconColor: context.colors.textMuted,
-            backgroundColor: context.colors.background,
-          ),
-          bottomActionBarConfig: BottomActionBarConfig(
-            backgroundColor: context.colors.surface,
-            buttonColor: Colors.transparent,
-            buttonIconColor: context.colors.textPrimary,
-          ),
-          searchViewConfig: SearchViewConfig(
-            backgroundColor: context.colors.surface,
-            buttonIconColor: context.colors.textPrimary,
-            inputTextStyle: TextStyle(
-              color: context.colors.textPrimary,
-            ),
-            hintText: 'Search emojis...',
-            hintTextStyle: TextStyle(
-              color: context.colors.textMuted,
-            ),
-            customSearchView: (config, state, showEmojiView) {
-              return AppCustomSearchView(config, state, showEmojiView);
-            },
-          ),
-          skinToneConfig: SkinToneConfig(
-            enabled: true,
-            dialogBackgroundColor: context.colors.surface,
-            indicatorColor: context.colors.questBlue,
+            }).toList(),
           ),
         ),
       ),
     );
   }
-}
-
-class AppCustomSearchView extends SearchView {
-  const AppCustomSearchView(super.config, super.state, super.showEmojiView, {super.key});
-
-  @override
-  AppCustomSearchViewState createState() => AppCustomSearchViewState();
-}
-
-class AppCustomSearchViewState extends SearchViewState {
-  @override
-  void initState() {
-    super.initState();
-    final pickerState = context.findAncestorStateOfType<_AppEmojiPickerState>();
-    if (pickerState != null) {
-      pickerState._currentSearchViewState = this;
-    }
-  }
-
-  @override
-  void dispose() {
-    final pickerState = context.findAncestorStateOfType<_AppEmojiPickerState>();
-    if (pickerState != null && pickerState._currentSearchViewState == this) {
-      pickerState._currentSearchViewState = null;
-    }
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, constraints) {
-      final emojiSize =
-          widget.config.emojiViewConfig.getEmojiSize(constraints.maxWidth);
-      final emojiBoxSize =
-          widget.config.emojiViewConfig.getEmojiBoxSize(constraints.maxWidth);
+    final colors = context.colors;
+    final emojis = _currentEmojis();
 
-      return Container(
-        color: widget.config.searchViewConfig.backgroundColor,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Material(
-              color: Colors.transparent,
-              child: SizedBox(
-                height: emojiBoxSize + 8.0,
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(vertical: 4.0),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: results.length,
-                  itemBuilder: (context, index) {
-                    return buildEmoji(
-                      results[index],
-                      emojiSize,
-                      emojiBoxSize,
-                    );
-                  },
-                ),
-              ),
-            ),
-            Row(
+    return Container(
+      height: widget.height,
+      color: colors.surface,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+            child: Row(
               children: [
-                IconButton(
-                  onPressed: () {
-                    widget.showEmojiView();
-                  },
-                  color: widget.config.searchViewConfig.buttonIconColor,
-                  icon: const Icon(
-                    LucideIcons.arrowLeft,
-                  ),
-                ),
                 Expanded(
-                  child: TextField(
-                    onChanged: onTextInputChanged,
-                    focusNode: focusNode,
-                    style: widget.config.searchViewConfig.inputTextStyle,
-                    decoration: InputDecoration(
-                      border: InputBorder.none,
-                      hintText: widget.config.searchViewConfig.hintText,
-                      hintStyle: widget.config.searchViewConfig.hintTextStyle,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 16),
+                  child: Container(
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: colors.background,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: TextField(
+                      controller: _searchController,
+                      onChanged: (v) => setState(() => _searchQuery = v),
+                      style: TextStyle(color: colors.textPrimary, fontSize: 13),
+                      decoration: InputDecoration(
+                        hintText: 'Search emojis...',
+                        hintStyle: TextStyle(color: colors.textMuted, fontSize: 13),
+                        prefixIcon: Icon(LucideIcons.search, size: 16, color: colors.textMuted),
+                        suffixIcon: _searchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: Icon(LucideIcons.x, size: 14, color: colors.textMuted),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  setState(() => _searchQuery = '');
+                                },
+                              )
+                            : null,
+                        border: InputBorder.none,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 20), // Reduces the textfield width by 20px
+                if (widget.textEditingController != null) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Backspace',
+                    icon: Icon(LucideIcons.delete, size: 18, color: colors.textSecondary),
+                    onPressed: _handleBackspace,
+                  ),
+                ],
               ],
             ),
-          ],
-        ),
-      );
-    });
+          ),
+          if (_searchQuery.trim().isEmpty)
+            SizedBox(
+              height: 38,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                itemCount: _categories.length,
+                itemBuilder: (context, index) {
+                  final selected = index == _selectedCategoryIndex;
+                  return IconButton(
+                    tooltip: _categories[index].label,
+                    icon: Icon(
+                      _categories[index].icon,
+                      size: 18,
+                      color: selected ? colors.questBlue : colors.textMuted,
+                    ),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedCategoryIndex = index);
+                    },
+                  );
+                },
+              ),
+            ),
+          Expanded(
+            child: emojis.isEmpty
+                ? Center(
+                    child: Text(
+                      _searchQuery.isNotEmpty ? 'No emojis found' : 'No recent emojis yet',
+                      style: TextStyle(color: colors.textMuted, fontSize: 13),
+                    ),
+                  )
+                : GridView.builder(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 42,
+                      mainAxisSpacing: 4,
+                      crossAxisSpacing: 4,
+                    ),
+                    itemCount: emojis.length,
+                    itemBuilder: (context, index) {
+                      final emoji = emojis[index];
+                      final displayChar = _skinPreferences[emoji.char] ?? emoji.char;
+                      final canPickSkin =
+                          EmojiPickerHelpers.skinToneVariants(emoji).length > 1;
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => _handleSelect(displayChar),
+                        onLongPress: canPickSkin
+                            ? () => _showSkinToneMenu(context, emoji)
+                            : null,
+                        child: Center(
+                          child: Text(
+                            displayChar,
+                            style: const TextStyle(fontSize: 24),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 }

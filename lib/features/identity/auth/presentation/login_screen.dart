@@ -200,6 +200,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 12),
             TextField(
+              textCapitalization: TextCapitalization.none,
               controller: resetEmailCtrl,
               style: TextStyle(color: colors.textPrimary),
               decoration: const InputDecoration(
@@ -421,6 +422,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                                 // Email Address or Username
                                 TextFormField(
+                                  textCapitalization: TextCapitalization.none,
                                   controller: _emailController,
                                   keyboardType: TextInputType.emailAddress,
                                   style: TextStyle(
@@ -468,6 +470,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                                 // Password
                                 TextFormField(
+                                  textCapitalization: TextCapitalization.none,
                                   controller: _passwordController,
                                   obscureText: _obscurePassword,
                                   style: TextStyle(

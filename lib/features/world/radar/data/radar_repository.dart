@@ -167,31 +167,10 @@ class SupabaseRadarRepository implements RadarRepository {
     }
 
     try {
-      final response = await _supabase
-          .from('beacons')
-          .select('attendee_ids, attendee_avatars')
-          .eq('id', beaconId)
-          .maybeSingle();
-
-      if (response != null) {
-        final existingIds = (response['attendee_ids'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            [];
-        final existingAvatars = (response['attendee_avatars'] as List<dynamic>?)
-                ?.map((e) => e.toString())
-                .toList() ??
-            [];
-
-        if (!existingIds.contains(userId)) {
-          existingIds.add(userId);
-          existingAvatars.add(userAvatar);
-          await _supabase.from('beacons').update({
-            'attendee_ids': existingIds,
-            'attendee_avatars': existingAvatars,
-          }).eq('id', beaconId);
-        }
-      }
+      await _supabase.rpc('join_beacon', params: {
+        'p_beacon_id': beaconId,
+        'p_user_avatar': userAvatar,
+      });
     } catch (_) {}
   }
 }

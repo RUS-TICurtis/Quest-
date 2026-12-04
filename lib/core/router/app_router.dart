@@ -24,6 +24,7 @@ import 'package:quest/features/identity/profile/presentation/edit_profile_screen
 import 'package:quest/features/identity/profile/presentation/member_profile_screen.dart';
 import 'package:quest/features/identity/profile/presentation/settings_screen.dart';
 import 'package:quest/features/interaction/stage/presentation/stage_screen.dart';
+import 'package:quest/features/interaction/calls/presentation/call_screen.dart';
 import 'package:quest/features/identity/leaderboard/presentation/leaderboard_screen.dart';
 import 'package:quest/features/interaction/explore/presentation/explore_screen.dart';
 import 'package:quest/features/interaction/explore/presentation/user_search_screen.dart';
@@ -58,6 +59,7 @@ class _RouterNotifier extends ChangeNotifier {
 const _guestRestrictedPrefixes = <String>[
   '/create',
   '/connect',
+  '/call',
   '/edit-profile',
   '/organization',
   '/create-story',
@@ -344,6 +346,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'stage',
         builder: (context, state) =>
             StageScreen(stageId: state.pathParameters['id'] ?? 'stage_1'),
+      ),
+      GoRoute(
+        path: '/call/:id',
+        name: 'call',
+        builder: (context, state) =>
+            CallScreen(callId: state.pathParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/radar',

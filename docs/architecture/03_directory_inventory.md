@@ -16,12 +16,20 @@ Quest/
 │   ├── main.dart                                   # App entry point (ProviderScope root)
 │   ├── app.dart                                    # QuestApp root widget & theme configuration
 │   ├── core/
+│   │   ├── audio/
+│   │   │   └── stage_audio_service.dart            # Agora RTC Stage audio service (live broadcasting + volume indication)
+│   │   ├── env/
+│   │   │   └── env.dart                            # Secure client env loader & forbidden-secret sanitizer
+│   │   ├── network/
+│   │   │   └── network_info.dart                   # Connectivity check & reactive isOnlineProvider
 │   │   ├── router/
 │   │   │   └── app_router.dart                     # GoRouter configuration & route definitions
 │   │   ├── shell/
 │   │   │   └── main_shell.dart                     # Persistent bottom/side navigation shell
 │   │   ├── services/
 │   │   │   └── app_notification_service.dart       # Device-level local notifications (3 channels: uploads/chat/general)
+│   │   ├── video/
+│   │   │   └── feed_video_pool.dart                # Sliding-window VideoPlayerController pool
 │   │   ├── media/
 │   │   │   ├── media_service_gateway.dart          # Routes video/image uploads; Mux→Cloudinary fallback; UploadStatusCallback
 │   │   │   ├── media_upload_result.dart            # Upload result model (url, assetId, usedFallback)
@@ -33,8 +41,10 @@ Quest/
 │   │   │       └── imagekit_service.dart           # ImageKit image upload (feed images & avatars)
 │   │   ├── storage/
 │   │   │   ├── local_storage_service.dart          # SharedPreferences persistence (settings, flags, profiles)
-│   │   │   ├── local_database_service.dart         # Hive local database (offline feed, member cache, stories)
+│   │   │   ├── local_database_service.dart         # Hive local database (offline feed, member cache, stories, chat)
 │   │   │   └── models/
+│   │   │       ├── local_chat_room.dart            # Hive TypeAdapter (typeId 1) for chat rooms
+│   │   │       ├── local_chat_message.dart         # Hive TypeAdapter (typeId 2) for chat messages & outbox
 │   │   │       ├── cached_feed_video.dart          # Hive TypeAdapter (typeId 10) for feed caching
 │   │   │       ├── cached_member_profile.dart      # Hive TypeAdapter (typeId 11) for member caching
 │   │   │       └── cached_story.dart               # Hive TypeAdapter (typeId 12) for story caching
@@ -77,6 +87,16 @@ Quest/
 │       │           ├── edit_profile_screen.dart        # Supabase profile editor with avatar upload & bio
 │       │           └── settings_screen.dart            # App preferences, notifications, theme toggles
 │       ├── interaction/
+│       │   ├── calls/
+│       │   │   ├── data/
+│       │   │   │   ├── call_models.dart                # CallSession, CallType, CallStatus, RtcCallCredentials
+│       │   │   │   ├── call_provider.dart              # CallController (Agora 1:1 audio/video) & incomingCallProvider
+│       │   │   │   └── call_repository.dart            # Supabase call_sessions signaling & stage-token fetch
+│       │   │   └── presentation/
+│       │   │       ├── call_screen.dart                # Full-screen 1:1 voice & video call UI
+│       │   │       └── widgets/
+│       │   │           ├── call_type_sheet.dart        # Voice vs Video call selector sheet
+│       │   │           └── incoming_call_overlay.dart  # Global incoming call banner in MainShell
 │       │   ├── connect/
 │       │   │   └── presentation/
 │       │   │       ├── connect_screen.dart             # Social hub (chat message threads & discovery entry)
@@ -168,27 +188,15 @@ Quest/
 │       ├── world/
 │       │   └── radar/
 │       │       ├── data/
+│       │       │   ├── beacon_model.dart               # Spontaneous Beacon model
 │       │       │   ├── radar_provider.dart             # Proximity hubs, member blips, and check-in state
-│       │       │   └── radar_repository.dart           # Radar nodes & proximity queries
+│       │       │   └── radar_repository.dart           # Radar nodes & atomic join_beacon RPC queries
 │       │       └── presentation/
 │       │           └── radar_screen.dart               # High-tech HUD radar canvas, sweep animation & pings
-│       ├── economy/
-│       │   ├── commerce/
-│       │   │   └── data/
-│       │   │       ├── commerce_models.dart            # Marketplace listing & transaction models
-│       │   │       └── commerce_provider.dart          # Commerce listings & purchase actions
-│       │   ├── opportunities/
-│       │   │   └── data/
-│       │   │       ├── opportunity_models.dart         # Jobs, internships & bounty models
-│       │   │       └── opportunities_provider.dart     # Opportunity filters & application notifier
-│       │   └── wallet/
-│       │       └── data/
-│       │           ├── wallet_models.dart              # Quest Coins & real balance transaction models
-│       │           └── wallet_provider.dart            # Wallet balance & transaction history notifier
-│       └── intelligence/                               # Future AI personal coach, community agents & moderation
+│       └── intelligence/                               # Empty placeholder; CortexAiService currently in messaging/data/
 ├── supabase/
-│   ├── functions/                                      # 37 Deno TypeScript Edge Functions
-│   └── migrations/                                     # 10 PostgreSQL schema migrations & seed files
+│   ├── functions/                                      # 40 Deno TypeScript Edge Functions + _shared/
+│   └── migrations/                                     # 19 PostgreSQL schema, security & call migrations
 ├── CODEBASE_DOCUMENTATION.md                           # Master technical architecture & living manual
 ├── DESIGN.md                                           # Core product design principles & specifications
 └── pubspec.yaml                                        # Manifest & package dependencies

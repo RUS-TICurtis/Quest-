@@ -1,8 +1,10 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { getFcmAccessToken, sendFCMMessage } from '../_shared/fcm.ts';
+import { verifyCronOrServiceSecret } from '../_shared/supabase.ts';
 
 serve(async (req) => {
   try {
+    verifyCronOrServiceSecret(req);
     // 1. Fetch TMDB API Key from environment
     const tmdbApiKey = Deno.env.get('TMDB_API_KEY');
     if (!tmdbApiKey) {

@@ -167,6 +167,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
             SizedBox(height: 16),
 
             TextField(
+              textCapitalization: TextCapitalization.words,
               controller: _titleController,
               style: TextStyle(color: Colors.white),
               decoration: InputDecoration(
@@ -183,6 +184,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
             SizedBox(height: 12),
 
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _descController,
               maxLines: 3,
               style: TextStyle(color: Colors.white),
@@ -200,6 +202,7 @@ class _CreateEventSheetState extends ConsumerState<CreateEventSheet> {
             SizedBox(height: 12),
 
             TextField(
+              textCapitalization: TextCapitalization.words,
               controller: _locationController,
               style: TextStyle(color: Colors.white),
               decoration: InputDecoration(

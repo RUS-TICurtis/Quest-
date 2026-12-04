@@ -647,6 +647,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: titleController,
                 decoration: InputDecoration(
                   labelText: 'Title',
@@ -657,6 +658,7 @@ class _ManageVideosScreenState extends ConsumerState<ManageVideosScreen> {
               ),
               const SizedBox(height: 14),
               TextField(
+                textCapitalization: TextCapitalization.sentences,
                 controller: descController,
                 maxLines: 3,
                 decoration: InputDecoration(

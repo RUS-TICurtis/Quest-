@@ -177,6 +177,7 @@ class ChatThread {
   final int? memberCount;
   final String? userHandle;
   final String? avatarUrl;
+  final String? otherUserId;
   final bool isOnline;
   final String? lastSeenText;
   final String? pinnedMessageText;
@@ -197,6 +198,7 @@ class ChatThread {
     this.memberCount,
     this.userHandle,
     this.avatarUrl,
+    this.otherUserId,
     this.isOnline = false,
     this.lastSeenText,
     this.pinnedMessageText,
@@ -223,6 +225,7 @@ class ChatThread {
     int? memberCount,
     String? userHandle,
     String? avatarUrl,
+    String? otherUserId,
     bool? isOnline,
     String? lastSeenText,
     String? pinnedMessageText,
@@ -243,6 +246,7 @@ class ChatThread {
       memberCount: memberCount ?? this.memberCount,
       userHandle: userHandle ?? this.userHandle,
       avatarUrl: avatarUrl ?? this.avatarUrl,
+      otherUserId: otherUserId ?? this.otherUserId,
       isOnline: isOnline ?? this.isOnline,
       lastSeenText: lastSeenText ?? this.lastSeenText,
       pinnedMessageText: pinnedMessageText ?? this.pinnedMessageText,
@@ -274,6 +278,7 @@ class ChatThread {
       memberCount: json['memberCount'] as int?,
       userHandle: json['userHandle'] as String?,
       avatarUrl: json['avatarUrl'] as String?,
+      otherUserId: json['otherUserId'] as String?,
       isOnline: json['isOnline'] as bool? ?? false,
       lastSeenText: json['lastSeenText'] as String?,
       pinnedMessageText: json['pinnedMessageText'] as String?,
@@ -297,6 +302,7 @@ class ChatThread {
       'memberCount': memberCount,
       'userHandle': userHandle,
       'avatarUrl': avatarUrl,
+      'otherUserId': otherUserId,
       'isOnline': isOnline,
       'lastSeenText': lastSeenText,
       'pinnedMessageText': pinnedMessageText,
@@ -418,7 +424,7 @@ class ChatNotifier extends StreamNotifier<ChatState> {
   }
 
   Future<void> sendVoiceNote(String threadId, {int durationSeconds = 5}) async {
-    await _repository.sendVoiceNote(threadId);
+    await _repository.sendVoiceNote(threadId, durationSeconds: durationSeconds);
   }
 
   Future<void> markThreadRead(String threadId) async {
@@ -494,8 +500,28 @@ class ChatNotifier extends StreamNotifier<ChatState> {
   }) async {
     await _repository.deleteMessage(threadId: threadId, messageId: messageId);
   }
+
+  Future<void> openRoom(String roomId) async {
+    await _repository.openRoom(roomId);
+  }
+
+  Future<void> closeRoom(String roomId) async {
+    await _repository.closeRoom(roomId);
+  }
+
+  Future<bool> loadOlderMessages(String roomId) async {
+    return await _repository.loadOlderMessages(roomId);
+  }
+
+  Future<void> setTyping(String roomId, bool isTyping) async {
+    await _repository.setTyping(roomId, isTyping);
+  }
 }
 
 final chatProvider = StreamNotifierProvider<ChatNotifier, ChatState>(() {
   return ChatNotifier();
+});
+
+final isPeerTypingProvider = StreamProvider.family<bool, String>((ref, roomId) {
+  return ref.watch(chatRepositoryProvider).isPeerTypingStream(roomId);
 });

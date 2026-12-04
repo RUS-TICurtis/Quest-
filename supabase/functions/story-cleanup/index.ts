@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts"
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2"
+import { verifyCronOrServiceSecret } from "../_shared/supabase.ts"
 
 // Basic SHA-1 for Cloudinary signature
 async function sha1(str: string) {
@@ -11,6 +12,7 @@ async function sha1(str: string) {
 
 serve(async (req: Request) => {
   try {
+    verifyCronOrServiceSecret(req);
     // 1. Initialize Supabase Client with Service Role (Bypasses RLS)
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';

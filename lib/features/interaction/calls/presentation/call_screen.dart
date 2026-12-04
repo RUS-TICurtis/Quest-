@@ -1,0 +1,359 @@
+import 'dart:async';
+
+import 'package:agora_rtc_engine/agora_rtc_engine.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
+import 'package:quest/features/interaction/calls/data/call_models.dart';
+import 'package:quest/features/interaction/calls/data/call_provider.dart';
+
+class CallScreen extends ConsumerStatefulWidget {
+  final String callId;
+
+  const CallScreen({super.key, required this.callId});
+
+  @override
+  ConsumerState<CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends ConsumerState<CallScreen> {
+  Timer? _durationTimer;
+  int _elapsedSeconds = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final active = ref.read(callControllerProvider);
+      if (active.session?.id != widget.callId) {
+        ref.read(callControllerProvider.notifier).joinCallSession(widget.callId);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _durationTimer?.cancel();
+    super.dispose();
+  }
+
+  void _ensureTimerRunning() {
+    if (_durationTimer != null) return;
+    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) {
+        setState(() => _elapsedSeconds++);
+      }
+    });
+  }
+
+  String _formatDuration(int totalSeconds) {
+    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$mins:$secs';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final state = ref.watch(callControllerProvider);
+    final session = state.session;
+
+    ref.listen<ActiveCallState>(callControllerProvider, (prev, next) {
+      if (next.remoteUid != null && prev?.remoteUid == null) {
+        _ensureTimerRunning();
+      }
+      if (next.session?.isTerminal == true && prev?.session?.isTerminal != true) {
+        if (mounted && context.canPop()) {
+          context.pop();
+        }
+      }
+    });
+
+    final isVideoCall = session?.callType == CallType.video;
+    final showRemoteVideo = isVideoCall &&
+        state.engine != null &&
+        state.remoteUid != null &&
+        state.isRemoteVideoEnabled;
+
+    final statusLabel = state.errorMessage != null
+        ? 'Connection issue'
+        : state.remoteUid != null
+            ? _formatDuration(_elapsedSeconds)
+            : (session?.status == CallStatus.accepted
+                ? 'Connecting...'
+                : 'Ringing...');
+
+    return Scaffold(
+      backgroundColor: colors.background,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (showRemoteVideo)
+            AgoraVideoView(
+              controller: VideoViewController.remote(
+                rtcEngine: state.engine!,
+                canvas: VideoCanvas(uid: state.remoteUid),
+                connection: RtcConnection(channelId: session!.channelId),
+              ),
+            )
+          else
+            _AudioCallBackdrop(
+              peerName: state.peer?.displayName ?? 'Explorer',
+              avatarUrl: state.peer?.avatarUrl,
+              statusLabel: statusLabel,
+            ),
+          if (isVideoCall &&
+              state.engine != null &&
+              state.isLocalVideoEnabled)
+            Positioned(
+              top: MediaQuery.of(context).padding.top + 16,
+              right: 16,
+              width: 112,
+              height: 156,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AgoraVideoView(
+                  controller: VideoViewController(
+                    rtcEngine: state.engine!,
+                    canvas: const VideoCanvas(uid: 0),
+                  ),
+                ),
+              ),
+            ),
+          SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: Icon(LucideIcons.chevronDown, color: colors.textPrimary),
+                        onPressed: () {
+                          if (context.canPop()) context.pop();
+                        },
+                      ),
+                      const Spacer(),
+                      if (showRemoteVideo)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            statusLabel,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ),
+                      const Spacer(),
+                      const SizedBox(width: 48),
+                    ],
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: colors.surface.withValues(alpha: 0.9),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: colors.textMuted.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      _CallControlButton(
+                        icon: state.isMuted ? LucideIcons.micOff : LucideIcons.mic,
+                        label: state.isMuted ? 'Unmute' : 'Mute',
+                        active: state.isMuted,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          ref.read(callControllerProvider.notifier).toggleMute();
+                        },
+                      ),
+                      _CallControlButton(
+                        icon: state.isSpeakerOn
+                            ? LucideIcons.volume2
+                            : LucideIcons.volume1,
+                        label: 'Speaker',
+                        active: state.isSpeakerOn,
+                        onTap: () {
+                          HapticFeedback.lightImpact();
+                          ref.read(callControllerProvider.notifier).toggleSpeaker();
+                        },
+                      ),
+                      if (isVideoCall) ...[
+                        _CallControlButton(
+                          icon: state.isLocalVideoEnabled
+                              ? LucideIcons.video
+                              : LucideIcons.videoOff,
+                          label: 'Video',
+                          active: !state.isLocalVideoEnabled,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            ref
+                                .read(callControllerProvider.notifier)
+                                .toggleCamera();
+                          },
+                        ),
+                        _CallControlButton(
+                          icon: LucideIcons.refreshCw,
+                          label: 'Flip',
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            ref
+                                .read(callControllerProvider.notifier)
+                                .switchCamera();
+                          },
+                        ),
+                      ],
+                      _CallControlButton(
+                        icon: LucideIcons.phoneOff,
+                        label: 'End',
+                        backgroundColor: colors.crimson,
+                        foregroundColor: Colors.white,
+                        onTap: () async {
+                          HapticFeedback.mediumImpact();
+                          await ref.read(callControllerProvider.notifier).endCall();
+                          if (context.mounted && context.canPop()) {
+                            context.pop();
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AudioCallBackdrop extends StatelessWidget {
+  final String peerName;
+  final String? avatarUrl;
+  final String statusLabel;
+
+  const _AudioCallBackdrop({
+    required this.peerName,
+    required this.avatarUrl,
+    required this.statusLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            radius: 52,
+            backgroundColor: colors.questBlue.withValues(alpha: 0.18),
+            backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty
+                ? NetworkImage(avatarUrl!)
+                : null,
+            child: (avatarUrl == null || avatarUrl!.isEmpty)
+                ? Text(
+                    peerName.isNotEmpty ? peerName[0].toUpperCase() : 'E',
+                    style: TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      color: colors.questBlue,
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 20),
+          Text(
+            peerName,
+            style: TextStyle(
+              color: colors.textPrimary,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            statusLabel,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 15,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CallControlButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool active;
+  final Color? backgroundColor;
+  final Color? foregroundColor;
+  final VoidCallback onTap;
+
+  const _CallControlButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.active = false,
+    this.backgroundColor,
+    this.foregroundColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bg = backgroundColor ??
+        (active
+            ? colors.questBlue.withValues(alpha: 0.22)
+            : colors.surface);
+    final fg = foregroundColor ??
+        (active ? colors.questBlue : colors.textPrimary);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+            child: Icon(icon, color: fg, size: 22),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: colors.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

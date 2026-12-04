@@ -9,7 +9,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 /// 3. Safe fallback defaults
 ///
 /// NOTE: Privileged secrets (`SUPABASE_SERVICE_ROLE_KEY`, `MUX_TOKEN_SECRET`,
-/// `CLOUDINARY_API_SECRET`, `IMAGEKIT_PRIVATE_KEY`) MUST NEVER be included in
+/// `CLOUDINARY_API_SECRET`, `IMAGEKIT_PRIVATE_KEY`, `GEMINI_API_KEY`) MUST NEVER be included in
 /// the client. Any such keys found are stripped on initialization.
 class Env {
   static const List<String> _forbiddenSecretKeys = [
@@ -17,6 +17,7 @@ class Env {
     'MUX_TOKEN_SECRET',
     'CLOUDINARY_API_SECRET',
     'IMAGEKIT_PRIVATE_KEY',
+    'GEMINI_API_KEY',
   ];
 
   static Future<void> init() async {
@@ -74,9 +75,4 @@ class Env {
       const String.fromEnvironment('IMAGEKIT_PUBLIC_KEY', defaultValue: '').isNotEmpty
           ? const String.fromEnvironment('IMAGEKIT_PUBLIC_KEY')
           : dotenv.env['IMAGEKIT_PUBLIC_KEY'];
-
-  static String get geminiApiKey =>
-      const String.fromEnvironment('GEMINI_API_KEY', defaultValue: '').isNotEmpty
-          ? const String.fromEnvironment('GEMINI_API_KEY')
-          : (dotenv.env['GEMINI_API_KEY'] ?? '');
 }

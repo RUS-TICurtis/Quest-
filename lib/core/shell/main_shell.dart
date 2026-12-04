@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/network/network_info.dart';
+import 'package:quest/features/interaction/calls/presentation/widgets/incoming_call_overlay.dart';
 import 'package:quest/features/interaction/messaging/data/chat_provider.dart';
 
 class MainShell extends ConsumerWidget {
@@ -55,6 +56,7 @@ class MainShell extends ConsumerWidget {
     Widget bodyWithOfflineBanner(Widget content) {
       return Column(
         children: [
+          const IncomingCallOverlay(),
           if (!isOnline)
             Container(
               width: double.infinity,

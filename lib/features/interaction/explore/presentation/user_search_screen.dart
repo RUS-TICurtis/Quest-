@@ -154,6 +154,7 @@ class _UserSearchScreenState extends ConsumerState<UserSearchScreen>
                     const SizedBox(width: 10),
                     Expanded(
                       child: TextField(
+                        textCapitalization: TextCapitalization.sentences,
                         controller: _searchController,
                         focusNode: _searchFocusNode,
                         autofocus: true,

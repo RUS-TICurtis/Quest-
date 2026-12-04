@@ -450,6 +450,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             SizedBox(height: 10),
 
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _titleController,
               onChanged: (_) => setState(() {}),
               style: TextStyle(color: context.colors.textPrimary),
@@ -471,6 +472,7 @@ class _StoryCreatorScreenState extends ConsumerState<StoryCreatorScreen> {
             SizedBox(height: 12),
 
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _contentController,
               onChanged: (_) => setState(() {}),
               maxLines: 4,

@@ -77,7 +77,7 @@ class InAppShareSheet extends ConsumerWidget {
 
     for (final r in localRooms) {
       if (!r.isAiCoach && !chatTargets.any((item) => item.id == r.roomId)) {
-        chatTargets.add((id: r.roomId, name: r.name, avatar: null));
+        chatTargets.add((id: r.roomId, name: r.name, avatar: r.avatarUrl));
       }
     }
 

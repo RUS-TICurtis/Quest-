@@ -437,6 +437,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
                                 // Email Address
                                 TextFormField(
+                                  textCapitalization: TextCapitalization.none,
                                   controller: _emailController,
                                   keyboardType: TextInputType.emailAddress,
                                   style: TextStyle(
@@ -489,6 +490,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
                                 // Password
                                 TextFormField(
+                                  textCapitalization: TextCapitalization.none,
                                   controller: _passwordController,
                                   obscureText: _obscurePassword,
                                   style: TextStyle(
@@ -550,6 +552,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
 
                                 // Confirm Password
                                 TextFormField(
+                                  textCapitalization: TextCapitalization.none,
                                   controller: _confirmPasswordController,
                                   obscureText: _obscureConfirmPassword,
                                   style: TextStyle(

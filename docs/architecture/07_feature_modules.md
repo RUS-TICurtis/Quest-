@@ -11,16 +11,17 @@ _Last Modified: 2026-12-04_
 | **Leaderboard** | `lib/features/identity/leaderboard/` | Identity | ✅ Complete | `leaderboard` & `communities` tables, weekly guild rankings |
 | **Home (Mission Control)** | `lib/features/interaction/home/` | Interaction | ✅ Complete | XP Bar, Quests, Gamification Cockpit, Stories Tray, Story Viewer Modal v2 |
 | **Video Feed** | `lib/features/interaction/feed/` | Interaction | ✅ Complete | Live `videos` table fallback, `FeedVideoPool`, Quest Share Sheet, Guest Intercepts |
-| **Explore & Global Search** | `lib/features/interaction/explore/` | Interaction | ✅ Complete | Multi-entity repository & Glassmorphic UI (purged all mocks) |
+| **Explore & Global Search** | `lib/features/interaction/explore/` | Interaction | 🟡 Partial | Multi-entity Supabase search; `ExploreScreen` uses static hero/fallback items |
 | **Connect Hub (4 Pillars)** | `lib/features/interaction/connect/` | Interaction | ✅ Complete | Messages, Communities, Events, Radar unified tabs with deep linking |
 | **Create & Share Experience** | `lib/features/interaction/create/` | Interaction | ✅ Complete | Front/rear camera switch, torch, vlog timer, tap-to-focus, pinch-to-zoom, typed payload, Snapchat-style `MediaEditPreviewScreen` (caption banners, audio mute, emoji stickers), `ShareMediaThumbnailCard`, quest linking, Mux/Cloudinary gateway, zero-refresh creator video reflection |
 | **Notifications** | `lib/features/interaction/notifications/` | Interaction | ✅ Complete | `notifications` table, in-app alerts, interactive feed with dismiss & read toggles |
-| **Messaging / Chat** | `lib/features/interaction/messaging/` | Interaction | ✅ Complete | Supabase Realtime + Hive local outbox + Telegram wallpaper + edit messages + thread pin/mute/unread + media picker + poll creator + Cortex Gemini AI Guide + Telegram/WhatsApp New Message Hub |
-| **Stage (Audio Rooms)** | `lib/features/interaction/stage/` | Interaction | ✅ Complete | Agora RTC token Edge Function (`stage-token`), `StageAudioService` streaming gateway, volume-reactive speaking pulse, auto-reconnect, active stages carousel, member-gated `StartStageSheet` |
+| **Messaging / Chat** | `lib/features/interaction/messaging/` | Interaction | ✅ Complete | Supabase Realtime + Hive local outbox + Telegram wallpaper + edit/forward messages + `ForwardTargetSheet` (chats & Quest people) + thread pin/mute/unread + profile/room info header & 3-dots menu + media picker + poll creator + voice note duration timer + full emoji reaction picker + Cortex Gemini AI Guide (`cortex-ai` Edge Function) + Telegram/WhatsApp New Message Hub |
+| **Stage (Audio Rooms)** | `lib/features/interaction/stage/` | Interaction | ✅ Complete | Agora RTC (`agora_rtc_engine`) + official AccessToken2 `stage-token` Edge Function + `stage_rooms` |
+| **1:1 Voice & Video Calls** | `lib/features/interaction/calls/` | Interaction | ✅ Complete | Agora RTC (`channelProfileCommunication`) + `call_sessions` Supabase Realtime signaling + `/call/:id` |
 | **Communities / Guilds** | `lib/features/society/communities/` | Society | ✅ Complete | `communities`, `community_members`, `community_posts` (backend join/leave, posts & XP wired, live stage discovery) |
 | **Events** | `lib/features/society/events/` | Society | ✅ Complete | `events`, `event_rsvps`, Postgres creation & RSVP |
-| **Organization Portal** | `lib/features/society/organization/` | Society | 🟡 Scaffold | Host & guild management dashboards |
-| **Radar & Beacons** | `lib/features/world/radar/` | World | ✅ Complete | Live `profiles` HUD, spontaneous Beacon creation/joining (+50/+25 XP), pulsing markers, `beacons` schema & pg_cron auto-expiration |
+| **Organization Portal** | `lib/features/society/organization/` | Society | 🟡 Scaffold | Host & guild management dashboards (static XP banner metric) |
+| **Radar & Beacons** | `lib/features/world/radar/` | World | 🟡 Partial | `beacons` + atomic `join_beacon` RPC; `getNearbyMembers()` uses hash-derived radial coordinates (no GPS/geofencing yet) |
 
 ## Module Structure (per feature)
 
@@ -53,7 +54,7 @@ lib/features/<feature>/
 
 ## Telegram Replica Messaging Engine
 
-The messaging architecture is built as a **1:1 Telegram replica** powered by `v_chat_bubbles: ^2.2.0`:
+The messaging architecture is built with custom Telegram-inspired bubble widgets (`lib/features/interaction/messaging/presentation/widgets/bubbles/` and `chat_bubble_models.dart`):
 - **Visual Style & Themes**: `VBubbleStyle.telegram` and `VBubbleTheme.telegramDark()` rendering authentic Telegram gradients, tail shapes, date chips (`VDateChip`), and read checkmarks.
 - **Dynamic Bubble Grouping**: Resolves message sender and temporal proximity via `VMessageGrouping.resolve(...)`, seamlessly clustering consecutive bubbles with custom continuous corner radii.
 - **Canvas & Wallpapers**: `TelegramWallpaper` paints Telegram's iconic subtle textured doodle canvas with theme-aware opacity.

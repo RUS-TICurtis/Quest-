@@ -1,16 +1,11 @@
-import 'dart:convert';
-import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:quest/core/env/env.dart';
 import 'package:quest/core/storage/models/local_chat_message.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CortexAiService {
-  final Dio _dio;
+  final SupabaseClient? _supabase;
 
-  CortexAiService({Dio? dio}) : _dio = dio ?? Dio(BaseOptions(
-    connectTimeout: const Duration(seconds: 15),
-    receiveTimeout: const Duration(seconds: 30),
-  ));
+  CortexAiService([this._supabase]);
 
   static const String _systemPrompt = '''
 You are Cortex, the personal AI Guide and high-performance growth coach within the Quest ecosystem.
@@ -31,133 +26,84 @@ Provide 2 to 3 punchy next steps or questions the user might ask next (each 2 to
     String? userName,
     void Function(String partialReply)? onStreamChunk,
   }) async {
-    final apiKey = Env.geminiApiKey;
-    if (apiKey.isEmpty) {
-      return (
-        reply: 'Cortex is standing by, Explorer. To activate live AI intelligence, ensure your GEMINI_API_KEY is configured in .env.',
-        suggestions: const ['How do I set goals?', 'What is Quest?', 'Help with daily habits'],
-      );
-    }
-
     final contents = <Map<String, dynamic>>[];
 
-    // Add recent context (up to 8 recent turns), avoiding duplicating the latest user turn.
-    final recentHistory = history.length > 8
-        ? history.sublist(history.length - 8)
+    // Add recent context (up to 8 recent turns), skipping synthetic welcome
+    // messages and ensuring Gemini's strict user -> model alternation rule.
+    final recentHistory = history.length > 10
+        ? history.sublist(history.length - 10)
         : history;
 
     for (final msg in recentHistory) {
+      if (msg.messageId == 'cortex_welcome') continue;
+      final text = msg.text.trim();
+      if (text.isEmpty) continue;
       final role = (msg.senderId == 'cortex' || msg.senderId == 'cortex_bot')
           ? 'model'
           : 'user';
-      if (msg.text.trim().isNotEmpty) {
+      // Gemini requires the conversation to begin with a 'user' turn.
+      if (contents.isEmpty && role == 'model') continue;
+
+      if (contents.isNotEmpty && contents.last['role'] == role) {
+        final parts = contents.last['parts'] as List<dynamic>;
+        final prevText = (parts.first as Map<String, dynamic>)['text'] as String;
+        (parts.first as Map<String, dynamic>)['text'] = '$prevText\n$text';
+      } else {
         contents.add({
           'role': role,
           'parts': [
-            {'text': msg.text.trim()},
+            {'text': text},
           ],
         });
       }
     }
 
     final trimmedPrompt = userPrompt.trim();
-    final lastEntry = contents.isNotEmpty ? contents.last : null;
-    final alreadyEndsWithPrompt = lastEntry != null &&
-        lastEntry['role'] == 'user' &&
-        (lastEntry['parts'] as List).first['text'] == trimmedPrompt;
-    if (!alreadyEndsWithPrompt && trimmedPrompt.isNotEmpty) {
-      contents.add({
-        'role': 'user',
-        'parts': [
-          {'text': trimmedPrompt},
-        ],
-      });
+    if (trimmedPrompt.isNotEmpty) {
+      if (contents.isNotEmpty && contents.last['role'] == 'user') {
+        final parts = contents.last['parts'] as List<dynamic>;
+        final prevText = (parts.first as Map<String, dynamic>)['text'] as String;
+        if (prevText != trimmedPrompt && !prevText.endsWith(trimmedPrompt)) {
+          (parts.first as Map<String, dynamic>)['text'] = '$prevText\n$trimmedPrompt';
+        }
+      } else {
+        contents.add({
+          'role': 'user',
+          'parts': [
+            {'text': trimmedPrompt},
+          ],
+        });
+      }
     }
 
-    final payload = {
-      'systemInstruction': {
-        'parts': [
-          {'text': _systemPrompt},
-        ],
-      },
-      'contents': contents,
-      'generationConfig': {
-        'temperature': 0.75,
-        'maxOutputTokens': 1024,
-      },
-    };
-
-    try {
-      if (onStreamChunk != null) {
-        final streamUrl =
-            'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent?alt=sse&key=$apiKey';
-        final response = await _dio.post<ResponseBody>(
-          streamUrl,
-          data: payload,
-          options: Options(
-            headers: {'Content-Type': 'application/json'},
-            responseType: ResponseType.stream,
-          ),
-        );
-
-        final buffer = StringBuffer();
-        var lineCarry = '';
-        await for (final chunk in response.data!.stream) {
-          lineCarry += utf8.decode(chunk, allowMalformed: true);
-          final lines = lineCarry.split('\n');
-          lineCarry = lines.removeLast();
-          for (final rawLine in lines) {
-            final line = rawLine.trim();
-            if (!line.startsWith('data:')) continue;
-            final jsonStr = line.substring(5).trim();
-            if (jsonStr.isEmpty || jsonStr == '[DONE]') continue;
-            try {
-              final decoded = jsonDecode(jsonStr) as Map<String, dynamic>;
-              final candidates = decoded['candidates'] as List<dynamic>?;
-              final parts = (candidates?.firstOrNull?['content']
-                  as Map<String, dynamic>?)?['parts'] as List<dynamic>?;
-              final delta = parts?.firstOrNull?['text'] as String?;
-              if (delta != null && delta.isNotEmpty) {
-                buffer.write(delta);
-                onStreamChunk(
-                  buffer.toString().replaceAll(RegExp(r'\[SUGGESTIONS:.*$'), '').trim(),
-                );
-              }
-            } catch (_) {}
-          }
-        }
-        final fullText = buffer.toString().trim();
-        if (fullText.isNotEmpty) {
-          return _parseReplyAndSuggestions(fullText);
-        }
-      }
-
-      final url =
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=$apiKey';
-      final response = await _dio.post(
-        url,
-        data: payload,
-        options: Options(headers: {'Content-Type': 'application/json'}),
-      );
-
-      final data = response.data as Map<String, dynamic>?;
-      final candidates = data?['candidates'] as List<dynamic>?;
-      if (candidates == null || candidates.isEmpty) {
-        return _fallbackResponse(userPrompt);
-      }
-
-      final content = candidates.first['content'] as Map<String, dynamic>?;
-      final parts = content?['parts'] as List<dynamic>?;
-      if (parts == null || parts.isEmpty) {
-        return _fallbackResponse(userPrompt);
-      }
-
-      final rawText = (parts.first['text'] as String?)?.trim() ?? '';
-      return _parseReplyAndSuggestions(rawText);
-    } catch (e) {
-      debugPrint('[CortexAiService] Error generating response: $e');
+    if (contents.isEmpty) {
       return _fallbackResponse(userPrompt);
     }
+
+    try {
+      final client = _supabase ?? Supabase.instance.client;
+      final res = await client.functions.invoke(
+        'cortex-ai',
+        body: {
+          'systemPrompt': _systemPrompt,
+          'contents': contents,
+        },
+      );
+
+      final data = res.data;
+      if (data is Map && data['text'] is String) {
+        final rawText = (data['text'] as String).trim();
+        if (rawText.isNotEmpty) {
+          final parsed = _parseReplyAndSuggestions(rawText);
+          onStreamChunk?.call(parsed.reply);
+          return parsed;
+        }
+      }
+    } catch (e) {
+      debugPrint('[CortexAiService] cortex-ai Edge Function error: $e');
+    }
+
+    return _fallbackResponse(userPrompt);
   }
 
   ({String reply, List<String> suggestions}) _parseReplyAndSuggestions(String rawText) {

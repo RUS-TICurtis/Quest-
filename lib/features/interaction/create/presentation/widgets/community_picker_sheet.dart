@@ -74,6 +74,7 @@ class CommunityPickerSheet {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16.0),
                     child: TextField(
+                      textCapitalization: TextCapitalization.sentences,
                       style: TextStyle(color: context.colors.textPrimary),
                       onChanged: (val) => setSheetState(() => query = val),
                       decoration: InputDecoration(

@@ -1,4 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:quest/core/media/media_service_gateway.dart';
 import 'package:quest/core/media/media_purpose.dart';
+import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:quest/features/interaction/messaging/data/models/chat_bubble_models.dart';
 import 'package:quest/features/interaction/messaging/data/models/message_grouping.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/bubbles/custom_chat_bubbles.dart';
@@ -17,11 +19,14 @@ import 'package:quest/features/interaction/messaging/presentation/widgets/chat_a
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_banner_overlays.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_message_context_menu.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/chat_video_player_dialog.dart';
+import 'package:quest/features/interaction/messaging/presentation/widgets/forward_target_sheet.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/create_poll_dialog.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/telegram_wallpaper.dart';
 import 'package:quest/features/interaction/messaging/presentation/widgets/voice_note_bubble.dart';
 import 'package:quest/features/interaction/messaging/presentation/whatsapp_text_field.dart';
 import 'package:quest/features/interaction/messaging/presentation/app_emoji_picker.dart';
+import 'package:quest/features/interaction/calls/data/call_provider.dart';
+import 'package:quest/features/interaction/calls/presentation/widgets/call_type_sheet.dart';
 
 class CustomPayload extends CustomBubbleData {
   final dynamic payload;
@@ -68,22 +73,71 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _showEmojiPicker = false;
   final FocusNode _focusNode = FocusNode();
   bool _isUploadingMedia = false;
+  bool _isLoadingOlder = false;
+  bool _hasMoreOlder = true;
+  Timer? _typingDebounce;
+  bool _isTypingLocal = false;
+  late final ChatNotifier _chatNotifier;
 
   @override
   void initState() {
     super.initState();
+    _chatNotifier = ref.read(chatProvider.notifier);
     _activeThreadId = widget.threadId;
     _isResolvingThread = (widget.targetUserId != null &&
             widget.targetUserId!.isNotEmpty) ||
         (widget.contextId != null && widget.contextId!.isNotEmpty);
+
+    _scrollController.addListener(_onScrollPagination);
+    _textController.addListener(_onTextChangedForTyping);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _resolveAndMarkRead();
     });
   }
 
+  void _onScrollPagination() {
+    if (_isLoadingOlder || !_hasMoreOlder || !_scrollController.hasClients) return;
+    if (_scrollController.position.pixels <= 80) {
+      _loadOlderMessages();
+    }
+  }
+
+  Future<void> _loadOlderMessages() async {
+    if (_activeThreadId.isEmpty || _activeThreadId == 'ai_coach') return;
+    setState(() => _isLoadingOlder = true);
+    final hasMore = await _chatNotifier.loadOlderMessages(_activeThreadId);
+    if (mounted) {
+      setState(() {
+        _isLoadingOlder = false;
+        _hasMoreOlder = hasMore;
+      });
+    }
+  }
+
+  void _onTextChangedForTyping() {
+    if (_activeThreadId.isEmpty || _activeThreadId == 'ai_coach') return;
+    final hasText = _textController.text.trim().isNotEmpty;
+    if (hasText && !_isTypingLocal) {
+      _isTypingLocal = true;
+      unawaited(_chatNotifier.setTyping(_activeThreadId, true));
+    }
+    _typingDebounce?.cancel();
+    if (hasText) {
+      _typingDebounce = Timer(const Duration(seconds: 2), () {
+        if (_isTypingLocal) {
+          _isTypingLocal = false;
+          unawaited(_chatNotifier.setTyping(_activeThreadId, false));
+        }
+      });
+    } else if (_isTypingLocal) {
+      _isTypingLocal = false;
+      unawaited(_chatNotifier.setTyping(_activeThreadId, false));
+    }
+  }
+
   Future<void> _resolveAndMarkRead() async {
-    final notifier = ref.read(chatProvider.notifier);
+    final notifier = _chatNotifier;
     try {
       if (widget.targetUserId != null && widget.targetUserId!.isNotEmpty) {
         final roomId =
@@ -106,7 +160,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         });
       }
       if (_activeThreadId.isNotEmpty) {
-        await notifier.markThreadRead(_activeThreadId);
+        await notifier.openRoom(_activeThreadId);
       }
     } catch (_) {
       if (mounted) setState(() => _isResolvingThread = false);
@@ -115,6 +169,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _typingDebounce?.cancel();
+    if (_isTypingLocal && _activeThreadId.isNotEmpty) {
+      unawaited(_chatNotifier.setTyping(_activeThreadId, false));
+    }
+    if (_activeThreadId.isNotEmpty) {
+      unawaited(_chatNotifier.closeRoom(_activeThreadId));
+    }
+    _scrollController.removeListener(_onScrollPagination);
+    _textController.removeListener(_onTextChangedForTyping);
     _textController.dispose();
     _scrollController.dispose();
     _searchController.dispose();
@@ -192,7 +255,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _showMediaPickerOptions() {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF17212B),
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
@@ -201,7 +264,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(LucideIcons.image, color: Color(0xFF2AABEE)),
+              leading: Icon(LucideIcons.image, color: context.colors.questBlue),
               title: const Text('Send Photo', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -209,7 +272,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
             ),
             ListTile(
-              leading: const Icon(LucideIcons.video, color: Color(0xFF2AABEE)),
+              leading: Icon(LucideIcons.video, color: context.colors.questBlue),
               title: const Text('Send Video', style: TextStyle(color: Colors.white)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -335,7 +398,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF17212B),
+        backgroundColor: context.colors.surface,
         title: const Text('Clear Chat History?', style: TextStyle(color: Colors.white)),
         content: const Text(
           'Are you sure you want to clear all messages in this conversation?',
@@ -360,11 +423,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     );
   }
 
-  void _confirmDeleteChat(BuildContext context, String targetId) {
+  void _confirmDeleteChat(BuildContext context, String targetId) { if (targetId == 'ai_coach') return;
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF17212B),
+        backgroundColor: context.colors.surface,
         title: const Text('Delete Chat?', style: TextStyle(color: Colors.white)),
         content: const Text(
           'This will delete the conversation and all messages.',
@@ -434,6 +497,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               _focusNode.requestFocus();
             }
           : null,
+      onForward: () => ForwardTargetSheet.show(context, messages: [msg]),
+      onMoreReactions: () {
+        showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: context.colors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (sheetCtx) => SafeArea(
+            top: false,
+            child: AppEmojiPicker(
+              height: 300,
+              onEmojiSelected: (emoji) {
+                Navigator.of(sheetCtx).pop();
+                ref.read(chatProvider.notifier).toggleReaction(
+                      threadId: _activeThreadId,
+                      messageId: msg.id,
+                      emoji: emoji,
+                    );
+              },
+            ),
+          ),
+        );
+      },
       onCopy: () {
         Clipboard.setData(ClipboardData(text: msg.text));
         ScaffoldMessenger.of(context).showSnackBar(
@@ -473,9 +560,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     if (chatState == null || _isResolvingThread) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0E1621),
+        backgroundColor: context.colors.background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFF17212B),
+          backgroundColor: context.colors.surface,
           elevation: 0,
           title: Text(
             widget.recipientName ?? 'Chat',
@@ -486,8 +573,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             onPressed: () => context.pop(),
           ),
         ),
-        body: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF2AABEE)),
+        body: Center(
+          child: CircularProgressIndicator(color: context.colors.questBlue),
         ),
       );
     }
@@ -505,10 +592,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
 
     final isAi = thread.isAiGuide;
-    final telegramBlue = const Color(0xFF2AABEE);
+    final telegramBlue = context.colors.questBlue;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1621),
+      backgroundColor: context.colors.background,
       appBar: _buildTelegramAppBar(thread, isAi, telegramBlue),
       body: TelegramWallpaper(
         isDark: true,
@@ -576,9 +663,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     bool isAi,
     Color telegramBlue,
   ) {
+    final isPeerTyping =
+        ref.watch(isPeerTypingProvider(_activeThreadId)).value ?? false;
     return ChatAppBar(
       thread: thread,
       isAi: isAi,
+      isPeerTyping: isPeerTyping,
       isSearching: _isSearching,
       searchController: _searchController,
       searchQuery: _searchQuery,
@@ -603,10 +693,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         });
       },
       onForwardSelected: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Forward ${_selectedMessageIds.length} messages'),
-          ),
+        final selectedMessages = thread.messages.where((m) => _selectedMessageIds.contains(m.id)).toList();
+        if (selectedMessages.isEmpty) return;
+        ForwardTargetSheet.show(
+          context,
+          messages: selectedMessages,
+          onForwarded: () => setState(() { _isSelectionMode = false; _selectedMessageIds.clear(); }),
         );
       },
       onDeleteSelected: () {
@@ -627,8 +719,44 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         });
       },
       onCallPressed: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Starting call with ${thread.name}...')),
+        final calleeId = thread.otherUserId;
+        if (thread.isGroup || thread.isChannel || calleeId == null || calleeId.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('1:1 calls are available in direct messages')),
+          );
+          return;
+        }
+        showModalBottomSheet<void>(
+          context: context,
+          backgroundColor: context.colors.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          builder: (_) => CallTypeSheet(
+            peerName: thread.name,
+            onSelect: (callType) async {
+              final router = GoRouter.of(context);
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                final session = await ref
+                    .read(callControllerProvider.notifier)
+                    .startCall(
+                      calleeId: calleeId,
+                      callType: callType,
+                      roomId: _activeThreadId,
+                    );
+                if (mounted) {
+                  router.push('/call/${session.id}');
+                }
+              } catch (e) {
+                if (mounted) {
+                  messenger.showSnackBar(
+                    SnackBar(content: Text('Could not start call: $e')),
+                  );
+                }
+              }
+            },
+          ),
         );
       },
       onMutePressed: () {
@@ -647,8 +775,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFF17212B),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
         border: Border(bottom: BorderSide(color: Colors.black26, width: 1)),
       ),
       child: Row(
@@ -657,22 +785,22 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             width: 3,
             height: 28,
             decoration: BoxDecoration(
-              color: const Color(0xFF2AABEE),
+              color: context.colors.questBlue,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
           const SizedBox(width: 10),
-          const Icon(LucideIcons.pin, color: Color(0xFF2AABEE), size: 18),
+          Icon(LucideIcons.pin, color: context.colors.questBlue, size: 18),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
+                Text(
                   'Pinned Message',
                   style: TextStyle(
-                    color: Color(0xFF2AABEE),
+                    color: context.colors.questBlue,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                   ),
@@ -761,8 +889,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ? null
         : (msg.senderName ?? (isAi ? 'Quest AI' : null));
     final senderColor = isAi
-        ? const Color(0xFF2AABEE)
-        : const Color(0xFF6C5CE7);
+        ? context.colors.questBlue
+        : context.colors.auroraPurple;
 
     // 1. Image message
     if (msg.type == MessageType.image && msg.mediaUrl != null) {
@@ -933,6 +1061,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       onSend: _sendMessage,
       onAttachmentPressed: _openAttachmentSheet,
       onToggleEmoji: _toggleEmojiPicker,
+      onVoiceNoteRecorded: (seconds) => ref.read(chatProvider.notifier).sendVoiceNote(
+        _activeThreadId,
+        durationSeconds: seconds,
+      ),
       emojiPickerVisible: _showEmojiPicker,
       isBusy: _isUploadingMedia,
       maxLines: 5,

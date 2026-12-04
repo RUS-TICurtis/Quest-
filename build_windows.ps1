@@ -1,7 +1,8 @@
 param(
     [string]$OutputDir = "build\windows_dist",
     [switch]$CreateMsix = $false,
-    [switch]$Clean = $false
+    [switch]$Clean = $false,
+    [switch]$SkipAnalyze = $false
 )
 
 Write-Host "=======================================================" -ForegroundColor Cyan
@@ -17,16 +18,44 @@ if ($Clean) {
 }
 
 # 1. Codebase Analysis
-Write-Host "`n[1/4] Running Code Quality Check (flutter analyze)..." -ForegroundColor Yellow
-flutter analyze
-if ($LASTEXITCODE -ne 0) {
-    Write-Host "Analysis errors detected. Fix issues before building." -ForegroundColor Red
-    exit 1
+if (-not $SkipAnalyze) {
+    Write-Host "`n[1/4] Running Code Quality Check (flutter analyze)..." -ForegroundColor Yellow
+    flutter analyze
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "Analysis errors detected. Fix issues before building." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "Code analysis passed with 0 errors!" -ForegroundColor Green
+} else {
+    Write-Host "`n[1/4] Skipping flutter analyze (-SkipAnalyze set)." -ForegroundColor Gray
 }
-Write-Host "Code analysis passed with 0 errors!" -ForegroundColor Green
 
 # 2. Build Windows Release Executable
 Write-Host "`n[2/4] Building Windows Release Executable..." -ForegroundColor Yellow
+
+# Workaround for agora_rtc_engine Windows CMake symlink extraction bug:
+# Resolve CMAKE_CURRENT_SOURCE_DIR via REAL_PATH in DownloadSDK.cmake if needed.
+$AgoraDownloadCmake = "windows\flutter\ephemeral\.plugin_symlinks\agora_rtc_engine\windows\cmake\DownloadSDK.cmake"
+if (Test-Path $AgoraDownloadCmake) {
+    $CmakeContent = Get-Content $AgoraDownloadCmake -Raw
+    if ($CmakeContent -notmatch "REAL_CURRENT_SOURCE_DIR") {
+        Write-Host "Patching agora_rtc_engine DownloadSDK.cmake for Windows symlink safety..." -ForegroundColor Gray
+        $CmakeContent = $CmakeContent -replace 'set\(IRIS_DOWNLOAD_PATH "\$\{CMAKE_CURRENT_SOURCE_DIR\}/third_party/iris"\)', "file(REAL_PATH `"`${CMAKE_CURRENT_SOURCE_DIR}`" REAL_CURRENT_SOURCE_DIR)`nset(IRIS_DOWNLOAD_PATH `"`${REAL_CURRENT_SOURCE_DIR}/third_party/iris`")"
+        $CmakeContent = $CmakeContent -replace 'set\(NATIVE_DOWNLOAD_PATH "\$\{CMAKE_CURRENT_SOURCE_DIR\}/third_party/native"\)', 'set(NATIVE_DOWNLOAD_PATH "${REAL_CURRENT_SOURCE_DIR}/third_party/native")'
+        Set-Content -Path $AgoraDownloadCmake -Value $CmakeContent -NoNewline
+    }
+}
+
+# Guard against stale CMakeCache.txt pointing CMAKE_INSTALL_PREFIX to Program Files
+$CMakeCache = "build\windows\x64\CMakeCache.txt"
+if (Test-Path $CMakeCache) {
+    $CacheText = Get-Content $CMakeCache -Raw
+    if ($CacheText -match "CMAKE_INSTALL_PREFIX:PATH=C:/Program Files") {
+        Write-Host "Removing stale CMakeCache.txt (Program Files install prefix)..." -ForegroundColor Gray
+        Remove-Item -LiteralPath $CMakeCache -Force
+    }
+}
+
 flutter build windows --release
 if ($LASTEXITCODE -ne 0) {
     Write-Host "Flutter windows release build failed!" -ForegroundColor Red
@@ -57,6 +86,36 @@ $PdbFiles = Get-ChildItem -Path $PortableFolder -Filter "*.pdb" -Recurse
 if ($PdbFiles) {
     Write-Host "Stripping $(($PdbFiles.Count)) debug symbol (.pdb) file(s) for slim distribution..." -ForegroundColor Gray
     $PdbFiles | Remove-Item -Force
+}
+
+# Strip unused Agora optional AI/beauty/extension DLLs (~37+ MB saved; core RTC audio/video remains intact)
+$UnusedAgoraDlls = @(
+    "libagora_lip_sync_extension.dll",
+    "libagora_clear_vision_extension.dll",
+    "libagora_spatial_audio_extension.dll",
+    "libagora_ai_noise_suppression_extension.dll",
+    "libagora_ai_noise_suppression_ll_extension.dll",
+    "libagora_face_capture_extension.dll",
+    "libagora_segmentation_extension.dll",
+    "libagora_ai_echo_cancellation_extension.dll",
+    "libagora_ai_echo_cancellation_ll_extension.dll",
+    "libagora_video_av1_encoder_extension.dll",
+    "libagora_audio_beauty_extension.dll",
+    "libagora_content_inspect_extension.dll",
+    "libagora_video_quality_analyzer_extension.dll",
+    "libagora_face_detection_extension.dll",
+    "libagora_screen_capture_extension.dll"
+)
+$RemovedAgora = 0
+foreach ($dll in $UnusedAgoraDlls) {
+    $dllPath = Join-Path $PortableFolder $dll
+    if (Test-Path $dllPath) {
+        Remove-Item -LiteralPath $dllPath -Force
+        $RemovedAgora++
+    }
+}
+if ($RemovedAgora -gt 0) {
+    Write-Host "Stripped $RemovedAgora unused Agora extension DLL(s) for slim distribution." -ForegroundColor Gray
 }
 
 # Calculate Portable Folder Size

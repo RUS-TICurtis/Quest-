@@ -31,6 +31,7 @@ class NewMessageSearchBar extends StatelessWidget {
           ),
         ),
         child: TextField(
+          textCapitalization: TextCapitalization.sentences,
           controller: controller,
           style: TextStyle(color: colors.textPrimary, fontSize: 14.5),
           cursorColor: colors.questBlue,

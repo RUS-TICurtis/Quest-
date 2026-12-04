@@ -272,6 +272,7 @@ class _ShareExperienceScreenState extends ConsumerState<ShareExperienceScreen> {
 
             // 3. Caption input
             TextField(
+              textCapitalization: TextCapitalization.sentences,
               controller: _captionController,
               maxLines: 3,
               style: TextStyle(color: context.colors.textPrimary),
