@@ -381,7 +381,7 @@ class ProfileScreen extends ConsumerWidget {
             Row(
               children: [
                 const Text(
-                  'Uploaded Videos',
+                  'Uploads',
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w800,

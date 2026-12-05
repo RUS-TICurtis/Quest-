@@ -457,7 +457,12 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                                 if (roomId.isNotEmpty) {
                                   await ref.read(chatProvider.notifier).sendMessage(
                                     threadId: roomId,
-                                    text: 'Reacted $emoji to story: "${currentAppStory.caption}"',
+                                    text: emoji,
+                                    replyToSender: '${group.authorName} • Story',
+                                    replyToText: currentAppStory.caption.isNotEmpty
+                                        ? currentAppStory.caption
+                                        : 'Story',
+                                    mediaUrl: currentAppStory.content,
                                   );
                                 }
                               }
@@ -587,9 +592,18 @@ class _StoryViewerModalV2State extends ConsumerState<StoryViewerModalV2> {
                             .read(chatProvider.notifier)
                             .getOrCreateRoomForUser(targetId);
                         if (roomId.isNotEmpty) {
+                          final activeStory = group.stories[
+                              _currentStoryIndex < group.stories.length
+                                  ? _currentStoryIndex
+                                  : 0];
                           await ref.read(chatProvider.notifier).sendMessage(
                                 threadId: roomId,
-                                text: 'Replying to story: "$text"',
+                                text: text,
+                                replyToSender: '${group.authorName} • Story',
+                                replyToText: activeStory.caption.isNotEmpty
+                                    ? activeStory.caption
+                                    : 'Story',
+                                mediaUrl: activeStory.content,
                               );
                         }
                         if (context.mounted) {

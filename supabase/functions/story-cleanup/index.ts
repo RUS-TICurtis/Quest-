@@ -62,21 +62,38 @@ serve(async (req: Request) => {
     // 3. Process each legacy story
     for (const story of (expiredStories ?? [])) {
       try {
-        // A. Delete from Mux if video
+        // A. Delete from Mux if video (unless also used by a feed/post video)
         if (story.mux_asset_id && muxTokenId && muxTokenSecret && muxTokenSecret !== 'dummy_secret') {
-          const muxAuth = btoa(`${muxTokenId}:${muxTokenSecret}`);
-          const muxRes = await fetch(`https://api.mux.com/video/v1/assets/${story.mux_asset_id}`, {
-            method: 'DELETE',
-            headers: { 'Authorization': `Basic ${muxAuth}` }
-          });
-          
-          if (!muxRes.ok && muxRes.status !== 404) {
-            console.error(`Mux delete failed for ${story.mux_asset_id}:`, await muxRes.text());
+          const { count: feedUseCount } = await supabase
+            .from('videos')
+            .select('id', { count: 'exact', head: true })
+            .eq('mux_asset_id', story.mux_asset_id)
+            .neq('video_type', 'story');
+
+          if ((feedUseCount ?? 0) === 0) {
+            const muxAuth = btoa(`${muxTokenId}:${muxTokenSecret}`);
+            const muxRes = await fetch(`https://api.mux.com/video/v1/assets/${story.mux_asset_id}`, {
+              method: 'DELETE',
+              headers: { 'Authorization': `Basic ${muxAuth}` }
+            });
+            
+            if (!muxRes.ok && muxRes.status !== 404) {
+              console.error(`Mux delete failed for ${story.mux_asset_id}:`, await muxRes.text());
+            }
           }
         }
 
-        // B. Delete from Cloudinary if image
+        // B. Delete from Cloudinary if image (unless also used by a feed/post)
         if (story.media_url && story.media_url.includes('cloudinary.com')) {
+          const { count: postUseCount } = await supabase
+            .from('videos')
+            .select('id', { count: 'exact', head: true })
+            .eq('thumbnail_url', story.media_url)
+            .neq('video_type', 'story');
+
+          if ((postUseCount ?? 0) > 0) {
+            // Keep Cloudinary asset for the feed/post
+          } else {
           // Extract public_id from URL: e.g. https://res.cloudinary.com/demo/image/upload/v1234/folder/file.jpg
           // This is a naive extraction assuming standard upload URLs
           const uploadIndex = story.media_url.indexOf('/upload/');
@@ -110,6 +127,7 @@ serve(async (req: Request) => {
                 console.error(`Cloudinary delete failed for ${publicId}:`, await cloudRes.text());
               }
             }
+          }
           }
         }
 

@@ -652,7 +652,12 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
     final isTextMode = _selectedOptionIndex == 0;
     final isVlogMode = _selectedOptionIndex == 2 || _selectedOptionIndex == 3;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleDismiss();
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
         fit: StackFit.expand,
@@ -1000,6 +1005,7 @@ class _CreateScreenState extends ConsumerState<CreateScreen>
           ),
         ],
       ),
+    ),
     );
   }
 

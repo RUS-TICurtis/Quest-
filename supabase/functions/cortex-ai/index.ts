@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { verifyAuth } from "../_shared/supabase.ts";
 
+let cachedWorkingModel: string | null = null;
+
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -49,16 +51,16 @@ serve(async (req: Request) => {
       contents,
       generationConfig: {
         temperature: 0.75,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 512,
       },
     };
 
     const models = [
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
+      ...(cachedWorkingModel ? [cachedWorkingModel] : []),
       "gemini-flash-latest",
+      "gemini-2.5-flash-lite",
+      "gemini-2.5-flash",
       "gemini-2.0-flash",
-      "gemini-1.5-flash",
     ];
     for (const model of models) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${geminiApiKey}`;
@@ -76,6 +78,7 @@ serve(async (req: Request) => {
       const data = await res.json();
       const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
       if (rawText) {
+        cachedWorkingModel = model;
         return new Response(JSON.stringify({ text: rawText, model }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },

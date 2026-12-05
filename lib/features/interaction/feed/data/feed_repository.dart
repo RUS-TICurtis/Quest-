@@ -78,6 +78,37 @@ class FeedRepository {
         return CreatorVideo.fromJson(v);
       }).toList();
 
+      // If edge feed returned very few videos on page 1 (e.g. seen_ids filtered
+      // most of a small catalog or feed_rankings hasn't refreshed yet), supplement
+      // directly from the unified 'videos' table.
+      if (videosList.length < 2 && cursor == null) {
+        try {
+          final existingIds = videosList.map((v) => v.id).toSet();
+          final dbVideos = await _supabase
+              .from('videos')
+              .select('*, profiles(username, avatar_url)')
+              .eq('video_type', 'feed')
+              .order('created_at', ascending: false)
+              .limit(limit);
+
+          for (final raw in (dbVideos as List)) {
+            final v = Map<String, dynamic>.from(raw as Map);
+            final vidId = v['id']?.toString() ?? '';
+            if (existingIds.contains(vidId)) continue;
+            final profile = v['profiles'] as Map<String, dynamic>?;
+            if (profile != null) {
+              v['creator_username'] = profile['username'];
+              v['creator_avatar_url'] = profile['avatar_url'];
+            }
+            v['is_liked'] = likedSet.contains(vidId);
+            videosList.add(CreatorVideo.fromJson(v));
+            existingIds.add(vidId);
+          }
+        } catch (supErr) {
+          debugPrint('[FeedRepository] Supplement query notice: $supErr');
+        }
+      }
+
       // Cache fetched videos to Isar (enables offline feed on next open)
       final toCache = (data['videos'] as List)
           .map((v) => CachedFeedVideo.fromJson(v as Map<String, dynamic>))

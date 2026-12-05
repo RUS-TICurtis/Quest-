@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -374,10 +375,10 @@ class MyStatusModal extends ConsumerWidget {
     if (hasVideo &&
         story.muxPlaybackId != null &&
         story.muxPlaybackId!.isNotEmpty) {
-      return Image.network(
-        'https://image.mux.com/${story.muxPlaybackId}/thumbnail.jpg',
+      return CachedNetworkImage(
+        imageUrl: 'https://image.mux.com/${story.muxPlaybackId}/thumbnail.jpg',
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
+        errorWidget: (_, _, _) => Container(
           color: context.colors.surface,
           child: Icon(
             LucideIcons.film,
@@ -387,10 +388,10 @@ class MyStatusModal extends ConsumerWidget {
         ),
       );
     } else if (hasImage) {
-      return Image.network(
-        story.content!,
+      return CachedNetworkImage(
+        imageUrl: story.content!,
         fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
+        errorWidget: (_, _, _) => Container(
           color: context.colors.surface,
           child: Icon(LucideIcons.image, color: context.colors.questBlue, size: 28),
         ),

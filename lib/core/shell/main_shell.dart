@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:quest/core/shell/widgets/singularity_nav_bar.dart';
 import 'package:quest/core/theme/app_colors_extension.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:quest/core/network/network_info.dart';
@@ -188,61 +189,38 @@ class MainShell extends ConsumerWidget {
       body: bodyWithOfflineBanner(child),
       bottomNavigationBar: idx == 2
           ? null
-          : Container(
-              color: context.colors.background,
-              child: SafeArea(
-                top: false,
-                child: Container(
-                  decoration: BoxDecoration(
-                    border: Border(
-                      top: BorderSide(color: context.colors.border, width: 1),
-                    ),
-                  ),
-                  child: BottomNavigationBar(
-                currentIndex: idx,
-                onTap: (i) => _onTap(context, i),
-                backgroundColor: context.colors.background,
-                elevation: 0,
-                type: BottomNavigationBarType.fixed,
-                selectedItemColor: context.colors.questBlue,
-                unselectedItemColor: context.colors.textMuted,
-                showSelectedLabels: true,
-                showUnselectedLabels: true,
-                selectedLabelStyle:
-                    const TextStyle(fontWeight: FontWeight.bold, fontSize: 11),
-                unselectedLabelStyle:
-                    const TextStyle(fontWeight: FontWeight.normal, fontSize: 11),
-                items: [
-                  const BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.house),
-                    activeIcon: Icon(LucideIcons.house),
-                    label: 'Home',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.compass),
-                    activeIcon: Icon(LucideIcons.compass),
-                    label: 'Explore',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.camera, size: 24),
-                    activeIcon: Icon(LucideIcons.camera, size: 24),
-                    label: 'Create',
-                  ),
-                  BottomNavigationBarItem(
-                    icon: _buildConnectIcon(context, unreadCount, false),
-                    activeIcon: _buildConnectIcon(context, unreadCount, true),
-                    label: 'Connect',
-                  ),
-                  const BottomNavigationBarItem(
-                    icon: Icon(LucideIcons.user),
-                    activeIcon: Icon(LucideIcons.user),
-                    label: 'You',
-                  ),
-                ],
-              ),
+          : SingularityNavBar(
+              currentIndex: idx,
+              onTap: (i) => _onTap(context, i),
+              items: [
+                const SingularityNavItem(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Home',
+                ),
+                const SingularityNavItem(
+                  icon: Icons.explore_outlined,
+                  activeIcon: Icons.explore_rounded,
+                  label: 'Explore',
+                ),
+                const SingularityNavItem(
+                  icon: Icons.camera_alt_outlined,
+                  activeIcon: Icons.camera_alt_rounded,
+                  label: 'Create',
+                ),
+                SingularityNavItem(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  activeIcon: Icons.chat_bubble_rounded,
+                  label: 'Connect',
+                  badgeCount: unreadCount,
+                ),
+                const SingularityNavItem(
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded,
+                  label: 'You',
+                ),
+              ],
             ),
-          ),
-        ),
     );
   }
 

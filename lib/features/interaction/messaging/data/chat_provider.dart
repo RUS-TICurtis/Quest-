@@ -362,6 +362,8 @@ class ChatNotifier extends StreamNotifier<ChatState> {
     String? fileName,
     int? fileSize,
     PollData? pollData,
+    String? replyToSender,
+    String? replyToText,
   }) async {
     await _repository.sendMessage(
       threadId: threadId,

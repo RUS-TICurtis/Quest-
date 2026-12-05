@@ -1735,8 +1735,8 @@ class SupabaseChatRepository implements ChatRepository {
     Map<String, dynamic> row, {
     required String currentUserId,
   }) {
-    final roomId = row['roomId']?.toString();
-    final senderId = row['senderId']?.toString();
+    final roomId = (row['roomId'] ?? row['room_id'])?.toString();
+    final senderId = (row['senderId'] ?? row['sender_id'])?.toString();
     if (roomId == null || senderId == null || senderId == currentUserId) {
       return;
     }

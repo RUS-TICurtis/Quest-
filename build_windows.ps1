@@ -1,6 +1,8 @@
 param(
     [string]$OutputDir = "build\windows_dist",
     [switch]$CreateMsix = $false,
+    [switch]$CreateExe = $false,
+    [switch]$CreateMsi = $false,
     [switch]$Clean = $false,
     [switch]$SkipAnalyze = $false
 )
@@ -8,8 +10,22 @@ param(
 Write-Host "=======================================================" -ForegroundColor Cyan
 Write-Host " Quest - Windows Release & Package Builder" -ForegroundColor Cyan
 Write-Host " Target Output Directory: $OutputDir" -ForegroundColor White
-Write-Host " MSIX Generation:         $CreateMsix" -ForegroundColor White
 Write-Host "=======================================================" -ForegroundColor Cyan
+
+if (-not $CreateMsix -and -not $CreateExe -and -not $CreateMsi) {
+    Write-Host "`nSelect build package type:" -ForegroundColor Yellow
+    Write-Host "  [0] Portable .zip only (Default)" -ForegroundColor White
+    Write-Host "  [1] Portable .zip + Setup .exe (Inno Setup)" -ForegroundColor White
+    Write-Host "  [2] Portable .zip + Installer .msi (WiX)" -ForegroundColor White
+    Write-Host "  [3] Portable .zip + .msix Package" -ForegroundColor White
+    $choice = Read-Host "Enter choice [0-3] (press Enter for 0)"
+    switch ($choice.Trim()) {
+        "1" { $CreateExe = $true }
+        "2" { $CreateMsi = $true }
+        "3" { $CreateMsix = $true }
+        default { }
+    }
+}
 
 # Optional Clean
 if ($Clean) {
@@ -151,9 +167,85 @@ if ($CreateMsix) {
     }
 }
 
+# 6. Optional Inno Setup (.exe) Installer
+if ($CreateExe) {
+    $Iscc = Get-Command "iscc.exe" -ErrorAction SilentlyContinue
+    if (-not $Iscc) {
+        $DefaultIscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+        if (Test-Path $DefaultIscc) { $Iscc = Get-Item $DefaultIscc }
+    }
+    if ($Iscc) {
+        Write-Host "`n[*] Generating Windows Setup (.exe) via Inno Setup..." -ForegroundColor Yellow
+        $IssPath = Join-Path $OutputDir "quest_setup.iss"
+        $AbsPortable = (Resolve-Path $PortableFolder).Path
+        $AbsOut = (Resolve-Path $OutputDir).Path
+        @"
+[Setup]
+AppName=Quest
+AppVersion=1.0.0
+DefaultDirName={autopf}\Quest
+DefaultGroupName=Quest
+OutputDir=$AbsOut
+OutputBaseFilename=Quest_Setup_x64
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesInstallIn64BitMode=x64compatible
+
+[Files]
+Source: "$AbsPortable\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Icons]
+Name: "{group}\Quest"; Filename: "{app}\Quest.exe"
+Name: "{autodesktop}\Quest"; Filename: "{app}\Quest.exe"
+
+[Run]
+Filename: "{app}\Quest.exe"; Description: "Launch Quest"; Flags: nowait postinstall skipifsilent
+"@ | Set-Content -Path $IssPath -Encoding UTF8
+        & $Iscc.FullName $IssPath
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "Setup EXE ready: $(Join-Path $OutputDir 'Quest_Setup_x64.exe')" -ForegroundColor Green
+        } else {
+            Write-Host "Inno Setup failed. Portable ZIP remains intact." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "`n[!] Inno Setup (ISCC.exe) not found. Install Inno Setup 6 to use -CreateExe." -ForegroundColor Yellow
+    }
+}
+
+# 7. Optional WiX (.msi) Installer
+if ($CreateMsi) {
+    $Wix = Get-Command "wix.exe" -ErrorAction SilentlyContinue
+    if ($Wix) {
+        Write-Host "`n[*] Generating Windows Installer (.msi) via WiX..." -ForegroundColor Yellow
+        $WxsPath = Join-Path $OutputDir "Quest.wxs"
+        $MsiOut = Join-Path $OutputDir "Quest_x64.msi"
+        $AbsPortable = (Resolve-Path $PortableFolder).Path
+        @"
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Quest" Manufacturer="Quest" Version="1.0.0.0" UpgradeCode="8E7B2C4A-9F1D-4C6B-A123-456789ABCDEF">
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Quest" />
+    </StandardDirectory>
+    <Feature Id="Main">
+      <Files Directory="INSTALLFOLDER" Include="$AbsPortable\**" />
+    </Feature>
+  </Package>
+</Wix>
+"@ | Set-Content -Path $WxsPath -Encoding UTF8
+        & $Wix.FullName build $WxsPath -o $MsiOut
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "MSI Installer ready: $MsiOut" -ForegroundColor Green
+        } else {
+            Write-Host "WiX MSI build failed. Portable ZIP remains intact." -ForegroundColor Yellow
+        }
+    } else {
+        Write-Host "`n[!] WiX Toolset (wix.exe v4+) not found. Install WiX v4+ to use -CreateMsi." -ForegroundColor Yellow
+    }
+}
+
 Write-Host "`n=======================================================" -ForegroundColor Green
 Write-Host "WINDOWS BUILD & PACKAGING COMPLETE!" -ForegroundColor Green
-Write-Host "1. Release EXE:       $ReleaseFolder\quest.exe" -ForegroundColor White
+Write-Host "1. Release EXE:       $ReleaseFolder\Quest.exe" -ForegroundColor White
 Write-Host "2. Portable Folder:   $PortableFolder ($FolderSizeMB MB)" -ForegroundColor White
 Write-Host "3. Portable ZIP:      $ZipPath ($ZipSizeMB MB)" -ForegroundColor White
 Write-Host "=======================================================" -ForegroundColor Green

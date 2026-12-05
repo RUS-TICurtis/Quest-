@@ -839,13 +839,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       timeThreshold: const Duration(minutes: 2),
     );
 
+    final isPeerTyping =
+        ref.watch(isPeerTypingProvider(_activeThreadId)).value ?? false;
+
     return ListView.builder(
       controller: _scrollController,
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-      itemCount: messages.length,
+      itemCount: messages.length + (isPeerTyping ? 1 : 0),
       itemBuilder: (context, index) {
-        final i = messages.length - 1 - index;
+        if (isPeerTyping && index == 0) {
+          return Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              margin: const EdgeInsets.only(left: 4, top: 4, bottom: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: context.colors.surface,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: context.colors.questBlue,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    thread.isAiGuide ? 'Thinking...' : 'Typing...',
+                    style: TextStyle(
+                      color: context.colors.textMuted,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        final msgIndex = isPeerTyping ? index - 1 : index;
+        final i = messages.length - 1 - msgIndex;
         final msg = messages[i];
         final groupPos = positions[i];
         final isAi = thread.isAiGuide;

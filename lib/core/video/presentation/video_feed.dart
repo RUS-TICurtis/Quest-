@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,6 +131,12 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
                         return Stack(
                           fit: StackFit.expand,
                           children: [
+                            if ((item?.thumbnailUrl ?? '').isNotEmpty)
+                              CachedNetworkImage(
+                                imageUrl: item!.thumbnailUrl!,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, _, _) => const SizedBox.shrink(),
+                              ),
                             Center(
                               child: AspectRatio(
                                 aspectRatio: value.aspectRatio > 0
@@ -166,10 +173,21 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
                     ),
                   )
                 else
-                  Center(
-                    child: CircularProgressIndicator(
-                      color: context.colors.questBlue,
-                    ),
+                  Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if ((item?.thumbnailUrl ?? '').isNotEmpty)
+                        CachedNetworkImage(
+                          imageUrl: item!.thumbnailUrl!,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      Center(
+                        child: CircularProgressIndicator(
+                          color: context.colors.questBlue,
+                        ),
+                      ),
+                    ],
                   ),
 
                 // Overlay
@@ -202,4 +220,8 @@ class _VideoFeedState<T> extends ConsumerState<VideoFeed<T>> {
       ),
     );
   }
+}
+
+extension <T> on Object? {
+  String? get thumbnailUrl => null;
 }
